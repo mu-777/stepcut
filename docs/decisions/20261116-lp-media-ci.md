@@ -14,7 +14,8 @@ tags: [infra, web, ci]
 - `.github/workflows/lp-media.yml` が windows-latest で `scripts/make-lp-media.cjs` を日本語・英語の順に回す
 - 起動は、PR に `lp-media` ラベルを付けたとき(同じリポジトリのブランチだけ)と、手動(`workflow_dispatch`)。終わったらラベルを外す。手動で main に対して回したときは、作るだけでコミットしない
 - 読み上げは Azure AI Speech。鍵とリージョンはリポジトリの Secrets(`AZURE_SPEECH_KEY`、`AZURE_SPEECH_REGION`)に置き、CI のマシンの上で `scripts/ci-azure-settings.cjs` が safeStorage で暗号化してアプリの設定に書く。アプリ本体には CI 用の入口(鍵を環境変数から読むなど)を作らない
-- 読み上げは、音声なしで載せる動画も含めてすべて Azure で作る(`LP_MUTED_SPEECH_ENGINE=azure`)。画面を撮る・録画するアプリにも同じ設定を写す(`LP_APP_ENGINES=default`)
+- Azure で読むのは使い方の動画だけ。録画するアプリにも同じ設定を写す(`LP_APP_ENGINES=default`)。音声なしで載せる動画は読み上げを外し、長さは文字数からの見積もりで保つ(CI に限らずスクリプトの決まり。docs/lp-media.md の「決まり」)
+- 編集画面の画像は CI では撮り直さない(`--skip-screens`)。紹介ページから外す予定のため
 - `--require-narration` で、OS 標準の声で代わりに読まれたら、また使い方の動画が Azure で読まれなかったら(無音)、失敗にしてコミットしない
 - 結果は PR のブランチに `github-actions[bot]` がコミットする。ブランチの先頭が前回のこのワークフローのコミット(main に入っていないもの)なら置き換え(`--force-with-lease`)、そうでなければ新しく積む。確認用の場面の一覧・ログは Artifacts(`lp-media-check`)に置く
 - Git LFS は使わない。動画はふつうの git のファイルのまま
@@ -26,7 +27,7 @@ tags: [infra, web, ci]
 - 鍵は safeStorage で暗号化したものしかアプリが読まない。暗号化の鍵はマシンとユーザーに結び付くので、CI の上で暗号化する。アプリに環境変数の入口を作ると、配布するアプリの鍵の扱いが広がる
 - 履歴の増え方: 1 回で約 9 MB(日英の合計)。PR の中での回し直しは置き換えるので、main に残るのは PR ごとに 1 回分
 
-- 音声なしの動画も Azure で読むのは、ランナー(Windows Server)の OS 標準の声が英語だけで、日本語の文を読ませると書き出しが止まるため([docs/handoff-os-tts-no-voice.md](../handoff-os-tts-no-voice.md))。音声を載せない動画のために文字数を使うが、無料枠の中に収まる量
+- OS 標準の声を使わないのは、ランナー(Windows Server)の OS 標準の声が英語だけで、日本語の文を読ませると書き出しが止まるため([docs/handoff-os-tts-no-voice.md](../handoff-os-tts-no-voice.md))。音声なしの動画は、声が載らないのに読み上げを作るのは無駄なので外す(Azure の文字数も使わない)
 
 ## 不採用案と理由(逆戻りガード)
 
@@ -35,6 +36,7 @@ tags: [infra, web, ci]
 - **Artifacts に置き、人がコミットする** — エージェントから取り出せず、作業が人で止まる
 - **site/ や src/renderer の変更がある PR で毎回動かす** — 時間と Azure の料金が毎回かかる
 - **アプリが環境変数から Azure の鍵を読む** — CI のためだけに配布するアプリの入口が増える
+- **音声なしの動画も Azure で読んで長さを決める** — 載らない声のために Azure を呼ぶことになる。一度は使った(2026-11-28)が、文字数からの見積もりに替えた
 - **ランナーに日本語の OS 標準の声を入れる** — `Add-WindowsCapability` で `Language.TextToSpeech~~~ja-JP` を入れても 15 分かかり、アプリが使う WinRT の声の一覧に出てこなかった(2026-11-26)
 
 ## 前提と再検討の条件

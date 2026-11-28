@@ -11,7 +11,8 @@ claude/windows-video-ci-github-actions-upw54p(main 709f157 を取り込み済み
 
 ## 現在地
 - PR #34 の lp-media の CI(windows-latest、PR に lp-media ラベルで起動)が日英とも最後まで通り、site/public/media/ をブランチにコミットした(run 46148049678、コミット 36c42c3)
-- 読み上げは CI ではすべて Azure(LP_MUTED_SPEECH_ENGINE・LP_APP_ENGINES)。ランナーに日本語の OS 標準の声がないため。その不具合は別の担当者に引き継ぎ(docs/handoff-os-tts-no-voice.md)
+- 音声なしの動画は読み上げを外し、長さを文字数から見積もる(Azure を呼ばない)。Azure は使い方の動画だけ。編集画面の画像は CI で撮り直さない(--skip-screens)。この形での CI はまだ通していない
+- ランナーに日本語の OS 標準の声がなく書き出しが止まる件は、別の担当者に引き継ぎ(docs/handoff-os-tts-no-voice.md)
 - 確かめた: 使い方の動画に日英とも音声あり、使い方・ヒーロー・app.png の場面を目で確認
 
 ## 次にやること

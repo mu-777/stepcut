@@ -31,7 +31,8 @@ app.whenReady().then(() => {
       const file = path.join(app.getPath("userData"), "settings.json");
       const cur = JSON.parse(fs.readFileSync(file, "utf8"));
       const k = safeStorage.decryptString(Buffer.from(cur.secrets?.azureKey ?? "", "base64"));
-      if (!k || !cur.engines?.azure?.region || !cur.engines?.azure?.enabled) throw new Error("設定が足りません");
+      if (!k || !cur.engines?.azure?.region || !cur.engines?.azure?.enabled)
+        throw new Error("設定が足りません");
       console.log("Azure AI Speech の鍵を解けました");
       done(0);
     } catch (e) {
