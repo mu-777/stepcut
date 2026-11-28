@@ -10,8 +10,8 @@ claude/windows-video-ci-github-actions-upw54p(main 709f157 を取り込み済み
 紹介ページの動画と画像(site/public/media/)を GitHub Actions の Windows で作り直し、PR のブランチにコミットできるようにする(決定: docs/decisions/20261116-lp-media-ci.md)
 
 ## 現在地
-- PR #34 の lp-media の CI(windows-latest、PR に lp-media ラベルで起動)が日英とも最後まで通り、site/public/media/ をブランチにコミットした(run 46148049678、コミット 36c42c3)
-- 音声なしの動画は読み上げを外し、長さを文字数から見積もる(Azure を呼ばない)。Azure は使い方の動画だけ。編集画面の画像は CI で撮り直さない(--skip-screens)。この形での CI はまだ通していない
+- PR #34 の lp-media の CI(windows-latest、PR に lp-media ラベルで起動)が日英とも最後まで通り、site/public/media/ をブランチにコミットした(最新は run 46188098338、コミット aed2f4c)
+- 音声なしの動画は読み上げを外し、長さを文字数から見積もる(Azure を呼ばない)。Azure は使い方の動画だけ。編集画面の画像は CI で撮り直さない(--skip-screens)。この形で CI を通した(音声なしの動画の長さは Azure で読んだ版と ±0.7 秒以内、編集画面の画像は変わっていない)
 - ランナーに日本語の OS 標準の声がなく書き出しが止まる件は、別の担当者に引き継ぎ(docs/handoff-os-tts-no-voice.md)
 - 確かめた: 使い方の動画に日英とも音声あり、使い方・ヒーロー・app.png の場面を目で確認
 
