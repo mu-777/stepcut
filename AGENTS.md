@@ -82,7 +82,8 @@ grep -rn "<キーワード>" docs/decisions/   # 不採用案は本文にしか�
 ## 地雷リスト(触る前に知るべきこと)
 
 <!-- 「知らずに触ると事故る」事実を 1 行ずつ。参照頻度の高い決定記録はここからリンクする -->
-(まだない)
+- Windows では、カレントディレクトリのドライブ文字が小文字(`c:\...`。VS Code から開くとこうなる)だと Vitest が全ファイル「Cannot read properties of undefined (reading 'config')」で落ちる。`C:\...` に移ってから `npm run check` を実行する
+- Windows で Python からファイルを書き換えるときは `open(p, "w", encoding="utf-8", newline="\n")` にする。既定のテキストモードは改行を CRLF にし、全行が差分になる(リポジトリは LF)
 
 ## 学びの蒸留ルール
 
