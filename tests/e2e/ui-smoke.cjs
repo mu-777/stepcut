@@ -2179,10 +2179,10 @@ function fakeVoicevox() {
     let r = await launchWith(badPath);
     const badText = (await r.w.locator(".banner.error pre").textContent()) ?? "";
     check(
-      /^(プロジェクトファイルを開けませんでした|Could not open the project file): bad\.stepcut\.json\n/.test(
+      /^(プロジェクトファイルを開けませんでした|Could not open the project file): bad\.stepcut\.json(\(下の箇所を直してから開き直してください\)| \(fix the places below, then open it again\))\n/.test(
         badText,
       ) && badText.includes("steps"),
-      `開けないプロジェクトは、ファイル名を添えて知らせ、直す場所も出す (${badText.split("\n")[0]})`,
+      `開けないプロジェクトは、ファイル名と直し方を添えて知らせ、直す場所も出す (${badText.split("\n")[0]})`,
     );
     await kill(r.a);
 

@@ -5,9 +5,18 @@ import type { Project, Step } from "../../core/schema";
 import { applyDictionary } from "../../core/text";
 import { speechTimes } from "../../core/timeline";
 import type { TtsRequest } from "../../shared/api";
-import type { Msg } from "../../shared/messages";
+import { decodeError, type Msg, msg } from "../../shared/messages";
 import { api } from "./api";
-import { errorText, msgText } from "./i18n";
+import { msgText } from "./i18n";
+
+/**
+ * 読み上げの失敗の文(speechFailed の {detail} に入る)。AppError の文は直し方まで含むのでそのまま。
+ * それ以外(OS の音声合成・音声のデコードの失敗)は理由だけなので、直し方を添える
+ */
+export function speechErrorText(e: unknown): string {
+  const d = decodeError(e);
+  return msgText(typeof d === "string" ? msg("speechEngineError", { detail: d }) : d);
+}
 
 export const SAMPLE_RATE = 48000;
 
@@ -29,6 +38,22 @@ export function speechRequest(project: Project, step: Step, k = 0): TtsRequest |
 }
 
 export const requestKey = (req: TtsRequest): string => JSON.stringify(req);
+
+/**
+ * ステップごとの読み上げの失敗(SpeechStore.stepErrors)を、同じ文ごとに 1 つにまとめる。
+ * エンジンにつながらないと全ステップが同じ文になるため。steps は画面の番号(1 から)、現れた順
+ */
+export function groupSpeechErrors(
+  errors: { index: number; text: string }[],
+): { steps: number[]; text: string }[] {
+  const groups = new Map<string, number[]>();
+  for (const e of errors) {
+    const steps = groups.get(e.text) ?? [];
+    steps.push(e.index + 1);
+    groups.set(e.text, steps);
+  }
+  return [...groups].map(([text, steps]) => ({ steps, text }));
+}
 
 let decoder: OfflineAudioContext | null = null;
 
@@ -80,9 +105,19 @@ export class SpeechStore {
     for (let k = 0; k < speechPieces(step).length; k++) {
       const req = speechRequest(project, step, k);
       const e = req ? this.errors.get(this.key(req)) : undefined;
-      if (e !== undefined) return errorText(e);
+      if (e !== undefined) return speechErrorText(e);
     }
     return null;
+  }
+
+  /** 読み上げの生成に失敗したステップ(番号と、最初の失敗の文)。上端の問題の一覧に出す */
+  stepErrors(project: Project): { index: number; text: string }[] {
+    const out: { index: number; text: string }[] = [];
+    project.steps.forEach((step, index) => {
+      const text = this.error(project, step);
+      if (text) out.push({ index, text });
+    });
+    return out;
   }
 
   /** ステップの読み上げのどれかを生成中か */
@@ -160,7 +195,7 @@ export class SpeechStore {
         speechPieces(step).map((_, k) =>
           this.load(project, step, k)
             ?.catch((e: unknown) => {
-              errors.push(`${step.id}: ${errorText(e)}`);
+              errors.push(`${step.id}: ${speechErrorText(e)}`);
             })
             .finally(() => onProgress?.()),
         ),

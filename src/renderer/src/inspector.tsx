@@ -176,7 +176,7 @@ export function StepDetail(props: {
   voices: Voice[];
   focus: Selection;
   playheadLocal: number;
-  speechStatus: { error: string | null; pending: boolean; durations: number[] } | null;
+  speechStatus: { pending: boolean; durations: number[] } | null;
   speechPlaying: boolean;
   onPreviewSpeech: () => void;
   /** 共通の設定(全体の画面)へ移る */
@@ -525,7 +525,7 @@ function StepText(props: {
   voices: Voice[];
   focus: Selection;
   /** 読み上げの生成の状況(失敗・生成中・読み上げごとの長さ) */
-  speechStatus: { error: string | null; pending: boolean; durations: number[] } | null;
+  speechStatus: { pending: boolean; durations: number[] } | null;
   /** このステップの読み上げを試聴中 */
   speechPlaying: boolean;
   onPreviewSpeech: () => void;
@@ -839,7 +839,6 @@ function StepText(props: {
           ＋ {t("addSpeech")}
         </button>
       </div>
-      {status?.error && <p className="hint">⚠ {status.error}</p>}
     </>
   );
 }

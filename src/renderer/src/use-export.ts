@@ -30,7 +30,10 @@ export function useExport({ project, filePath, issues, issuePath, playerRef, spe
 
   async function doExport() {
     if (issues.length > 0) {
-      setBanner({ kind: "error", text: issues.map((e) => `${issuePath(e.path)}: ${msgText(e)}`).join("\n") });
+      setBanner({
+        kind: "error",
+        text: [t("exportBlocked"), ...issues.map((e) => `${issuePath(e.path)}: ${msgText(e)}`)].join("\n"),
+      });
       return;
     }
     const outPath = await api.pickExportPath(

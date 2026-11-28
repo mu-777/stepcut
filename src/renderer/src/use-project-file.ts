@@ -9,7 +9,7 @@ import {
 } from "react";
 import { newProject } from "../../core/edit";
 import type { Project } from "../../core/schema";
-import { parseProjectText, serializeProject } from "../../core/validate";
+import { type Issue, parseProjectText, serializeProject } from "../../core/validate";
 import { api } from "./api";
 import { commit, type History, initHistory } from "./history";
 import { errorText, msgText, t } from "./i18n";
@@ -21,6 +21,9 @@ export type Banner = { kind: "info" | "error"; text: string; reveal?: string };
 
 /** プロジェクトの名前(ファイル名から拡張子を除く) */
 const baseName = (p: string) => p.replace(/^.*[\\/]/, "").replace(/(\.stepcut)?\.json$/i, "");
+
+/** 開けなかったファイルの直す場所の 1 行(JSON として読めないときは場所がない) */
+const issueLine = (e: Issue) => (e.path ? `${e.path}: ${msgText(e)}` : msgText(e));
 
 /** 復旧ファイルを書くまでの待ち(最後の変更から) */
 const RECOVERY_DELAY_MS = 5000;
@@ -75,8 +78,8 @@ export function useProjectFile({ project, setHist, setSelection, playerRef, setB
         setBanner({
           kind: "error",
           text: [
-            `${t("openFailed")}: ${path.replace(/^.*[\\/]/, "")}`,
-            ...r.errors.map((e) => `${e.path}: ${msgText(e)}`),
+            `${t("openFailed")}: ${path.replace(/^.*[\\/]/, "")}${t("openFailedHint")}`,
+            ...r.errors.map(issueLine),
           ].join("\n"),
         });
         return false;
@@ -239,7 +242,7 @@ export function useProjectFile({ project, setHist, setSelection, playerRef, setB
         if (!r.ok) {
           setBanner({
             kind: "error",
-            text: `${t("externalInvalid")}\n${r.errors.map((e) => `${e.path}: ${msgText(e)}`).join("\n")}`,
+            text: [t("externalInvalid"), ...r.errors.map(issueLine)].join("\n"),
           });
           return;
         }
