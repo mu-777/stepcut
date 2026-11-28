@@ -7,38 +7,63 @@ import { resolveStoredPath, toStoredPath } from "./paths";
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
+/**
+ * プロジェクトの中のファイルのパス(素材・背景の画像・図形の画像・ポインターの画像)を、
+ * それぞれ fn の戻り値に置き換える。背景のプリセット(preset:)は含めない
+ */
+function mapStoredPaths(data: unknown, fn: (stored: string) => string): void {
+  const d = data as {
+    sources?: { path?: unknown }[];
+    layout?: { background?: unknown };
+    styles?: { pointer?: { image?: unknown } };
+    steps?: { pointers?: unknown[]; shapes?: unknown[] }[];
+  } | null;
+  if (!d || typeof d !== "object") return;
+  for (const s of Array.isArray(d.sources) ? d.sources : []) {
+    if (typeof s?.path === "string") s.path = fn(s.path);
+  }
+  const bg = d.layout?.background as { image?: unknown } | undefined;
+  if (bg && typeof bg === "object" && typeof bg.image === "string" && !bg.image.startsWith("preset:")) {
+    bg.image = fn(bg.image);
+  }
+  const pointer = d.styles?.pointer;
+  if (typeof pointer?.image === "string") pointer.image = fn(pointer.image);
+  for (const st of Array.isArray(d.steps) ? d.steps : []) {
+    for (const a of (Array.isArray(st?.pointers) ? st.pointers : []) as { style?: { image?: unknown } }[]) {
+      if (typeof a?.style?.image === "string") a.style.image = fn(a.style.image);
+    }
+    for (const sh of (Array.isArray(st?.shapes) ? st.shapes : []) as { image?: unknown }[]) {
+      if (typeof sh?.image === "string") sh.image = fn(sh.image);
+    }
+  }
+}
+
+/** プロジェクトの中のファイルのパス(書いてあるまま)。JSON として読めなければ空 */
+export function storedPathsOf(text: string): string[] {
+  const out: string[] = [];
+  try {
+    mapStoredPaths(JSON.parse(text), (p) => {
+      out.push(p);
+      return p;
+    });
+  } catch {
+    return [];
+  }
+  return out;
+}
+
 /** 素材パスを新しい保存先基準に書き換える。JSON として読めなければそのまま返す */
 export function rebaseSourcePaths(text: string, fromDir: string | null, toDir: string): string {
-  let data: { sources?: { path?: unknown }[]; layout?: { background?: unknown } };
+  let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
     return text;
   }
-  const rebase = (stored: string) => {
+  mapStoredPaths(data, (stored) => {
     const abs = fromDir ? resolveStoredPath(fromDir, stored) : stored;
     return path.isAbsolute(abs) ? toStoredPath(toDir, abs) : stored;
-  };
-  for (const s of data.sources ?? []) {
-    if (typeof s.path === "string") s.path = rebase(s.path);
-  }
-  // 背景の画像ファイルも素材と同じ規則で保存する(プリセットはそのまま)
-  const bg = data.layout?.background as { image?: unknown } | undefined;
-  if (bg && typeof bg === "object" && typeof bg.image === "string" && !bg.image.startsWith("preset:")) {
-    bg.image = rebase(bg.image);
-  }
-  // 図形の画像とポインターの画像も同じ規則
-  const styles = (data as { styles?: { pointer?: { image?: unknown } } }).styles;
-  if (typeof styles?.pointer?.image === "string") styles.pointer.image = rebase(styles.pointer.image);
-  const steps = (data as { steps?: { pointers?: unknown[]; shapes?: unknown[] }[] }).steps ?? [];
-  for (const st of steps) {
-    for (const a of (st.pointers ?? []) as { style?: { image?: unknown } }[]) {
-      if (typeof a?.style?.image === "string") a.style.image = rebase(a.style.image);
-    }
-    for (const sh of (st.shapes ?? []) as { image?: unknown }[]) {
-      if (typeof sh?.image === "string") sh.image = rebase(sh.image);
-    }
-  }
+  });
   return `${JSON.stringify(data, null, 2)}\n`;
 }
 

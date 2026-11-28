@@ -1,7 +1,7 @@
 import nodePath from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveStoredPath, toStoredPath } from "./paths";
-import { rebaseSourcePaths } from "./project-files";
+import { rebaseSourcePaths, storedPathsOf } from "./project-files";
 
 describe("paths", () => {
   it("同じフォルダ以下は相対、それ以外は絶対(Windows)", () => {
@@ -52,5 +52,25 @@ describe("rebaseSourcePaths", () => {
     expect(out.styles.pointer.image).toBe("img/cur.png");
     expect(out.steps[0].pointers[0].style.image).toBe("img/hand.png");
     expect(out.steps[0].shapes[0].image).toBe("img/logo.png");
+  });
+});
+
+describe("storedPathsOf", () => {
+  it("素材・背景・図形・ポインターの画像のパスを集める。プリセットと読めない JSON は含めない", () => {
+    const text = JSON.stringify({
+      sources: [{ id: "a", path: "C:\\Videos\\a.mp4" }, { id: "b" }],
+      layout: { background: { image: "preset:mint" } },
+      styles: { pointer: { image: "/img/cur.png" } },
+      steps: [{ pointers: [{ style: { image: "/img/hand.png" } }], shapes: [{ image: "rel/logo.png" }] }],
+    });
+    expect(storedPathsOf(text)).toEqual([
+      "C:\\Videos\\a.mp4",
+      "/img/cur.png",
+      "/img/hand.png",
+      "rel/logo.png",
+    ]);
+    expect(storedPathsOf("{")).toEqual([]);
+    expect(storedPathsOf("null")).toEqual([]);
+    expect(storedPathsOf(JSON.stringify({ sources: "x", steps: [null] }))).toEqual([]);
   });
 });
