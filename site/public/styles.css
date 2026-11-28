@@ -14,6 +14,7 @@
   --accent-soft: rgba(79, 140, 255, 0.14);
   --accent-pale: #9cc0ff;
   --clip: #3b5ea8;
+  --warn: #f5c46b;
   --f-display: "Sora", "IBM Plex Sans JP", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
   --f-body: "IBM Plex Sans JP", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, system-ui, sans-serif;
 }
@@ -91,7 +92,7 @@ section {
 
 /* ---------- 共通部品 ---------- */
 .nav {
-  /* スクロールしてもロゴとダウンロードを出す */
+  /* スクロールしてもロゴと節へのリンクを出す */
   position: sticky;
   top: 0;
   z-index: 10;
@@ -173,13 +174,6 @@ section {
 
 .btn.sec:hover {
   background: var(--panel-2);
-}
-
-.btn.sm {
-  font-size: 14px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  box-shadow: none;
 }
 
 .pill {
@@ -401,6 +395,7 @@ section {
 }
 
 .flow div {
+  position: relative;
   background: var(--panel);
   padding: 20px 20px 22px;
   border-top: 4px solid var(--clip);
@@ -415,15 +410,38 @@ section {
   border-radius: 0 10px 10px 0;
 }
 
+/* 作業の番号。StepCut の「ステップ」と紛れないよう、STEP とは書かずに数字だけにする */
 .flow small {
-  font: 700 12px var(--f-display);
-  color: var(--accent);
-  letter-spacing: 0.1em;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  font: 700 13px var(--f-display);
+  color: var(--accent-pale);
+}
+
+/* 作業と作業の間の矢印(順番を示す)。間のすき間の真ん中に置く */
+.flow div:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  right: -13px;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 50%;
+  background:
+    var(--bg)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.5 1.5 7 5l-3.5 3.5' fill='none' stroke='%239a9ca3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 10px no-repeat;
 }
 
 .flow h3 {
   font-size: 17px;
-  margin: 4px 0 6px;
+  margin: 10px 0 6px;
 }
 
 .flow p {
@@ -528,44 +546,69 @@ section {
   }
 }
 
-/* ---------- 使いみち: 例ごとに、できた動画と編集画面 ---------- */
+/* ---------- 使いみち: 例ごとに、文と できた動画を左右に並べ、1 例ごとに左右を入れ替える ---------- */
+#uses {
+  counter-reset: use;
+}
+
 .use {
-  padding-block: 34px;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-areas: "t m";
+  gap: 52px;
+  align-items: center;
+  padding-block: 44px;
+  counter-increment: use;
+}
+
+.use + .use {
+  border-top: 1px solid var(--line);
+}
+
+/* 上下の余白は例と例の間(区切り線の両側)のためのもの。節の頭と終わりには付けず、ほかの節と同じ間隔にする */
+.use:first-of-type {
+  padding-top: 0;
+}
+
+.use:last-of-type {
+  padding-bottom: 0;
+}
+
+.use:nth-of-type(even) {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-areas: "m t";
 }
 
 .use-t {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px 32px;
-  align-items: end;
+  grid-area: t;
+}
+
+.use > .frame {
+  grid-area: m;
+}
+
+/* 例の番号(01・02・03) */
+.use-t::before {
+  content: counter(use, decimal-leading-zero);
+  display: block;
+  font: 700 14px var(--f-display);
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 10px;
 }
 
 .use-t h3 {
   font-size: clamp(22px, 2.6vw, 29px);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .use-t p {
   color: var(--muted);
-  max-width: 38em;
+  max-width: 30em;
 }
 
 .use-t .tags {
-  margin: 0;
-  justify-content: flex-end;
-}
-
-.use-m {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 20px;
   margin-top: 20px;
-}
-
-.use-m figcaption {
-  font-size: 13px;
-  color: var(--muted);
-  margin-top: 10px;
 }
 
 /* ---------- 事実の帯 ---------- */
@@ -621,7 +664,6 @@ summary {
 details p {
   color: var(--muted);
   margin-top: 8px;
-  max-width: 46em;
 }
 
 .dl {
@@ -652,15 +694,52 @@ details p {
   font-size: 14.5px;
 }
 
+/* ダウンロードしたファイルを開くと出る SmartScreen の警告。署名していないので必ず出る。見逃されないよう、ほかと違う色の枠にする */
+/* 節に合わせて中央にそろえる。印は見出しの行の頭に置く */
 .dl .note {
-  font-size: 13.5px;
-  color: var(--muted);
-  max-width: 44em;
-  margin: 22px auto 0;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px 16px;
-  text-align: left;
+  max-width: 40em;
+  margin: 26px auto 0;
+  padding: 16px 24px 18px;
+  border: 1px solid rgba(245, 185, 74, 0.55);
+  border-radius: 12px;
+  background: rgba(245, 185, 74, 0.09);
+  font-size: 15px;
+}
+
+/* 中央にそろえた文の最後の行が 1、2 文字だけにならないよう、行の長さをそろえる */
+.dl .note p {
+  text-wrap: balance;
+}
+
+.dl .note .note-t {
+  font-weight: 700;
+  color: var(--warn);
+  margin-bottom: 4px;
+  text-wrap: balance;
+}
+
+/* 印は文字の中に置く(見出しが折り返しても、印が 1 行目の頭から離れない) */
+.dl .note svg {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+  vertical-align: -4px;
+}
+
+/* ボタンの名前は途中で折り返さない */
+.dl .note b {
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.dl .note a,
+details a {
+  color: var(--accent-pale);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  /* 「mu-777」をハイフンで折り返さない */
+  white-space: nowrap;
 }
 
 .foot {
@@ -767,18 +846,28 @@ details p {
     border-radius: 0;
   }
 
-  .use-t,
-  .use-m {
+  /* 縦に積むときは、矢印を下向きにして段の間に置く */
+  .flow div:not(:last-child)::after {
+    top: auto;
+    right: auto;
+    bottom: -13px;
+    left: 50%;
+    margin: 0 0 0 -11px;
+    transform: rotate(90deg);
+  }
+
+  /* 狭い画面では、どの例も文 → 動画の順に縦に積む */
+  .use,
+  .use:nth-of-type(even) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "t" "m";
+    gap: 22px;
+    padding-block: 32px;
   }
 
   .kinds {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 12px;
-  }
-
-  .use-t .tags {
-    justify-content: flex-start;
   }
 
   .facts div {

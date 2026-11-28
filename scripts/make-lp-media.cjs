@@ -1071,13 +1071,10 @@ function exportHowto() {
   console.log(`使い方の動画のプロジェクト: ${path.relative(root, project)}`);
 }
 
-// 編集画面の画像 4 枚。プロジェクトは test-output/lp-media/ にあるものを開く
+// 編集画面の画像(「機能を絞っています」の 1 枚)。プロジェクトは test-output/lp-media/ にあるものを開く
 async function screenshots() {
   const project = (name) => path.join(work, `${name}.stepcut.json`);
   await screenshotApp(project("notification-settings"), "app", selectBar(1, "caption"));
-  await screenshotApp(project("use-steps"), "use-steps-app", selectBar(0, "object"));
-  await screenshotApp(project("use-demo"), "use-demo-app", selectBar(0, "zoom"));
-  await screenshotApp(project("use-slides"), "use-slides-app", selectBar(0, "object"));
 }
 
 (async () => {
