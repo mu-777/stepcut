@@ -925,6 +925,8 @@ const MESSAGE_JA: Record<MessageCode, string> = {
   zoomsOverlap: "ズームが重なっています",
   speechAfterVideo: "読み上げの開始がステップの映像より後です",
   speechTextMissing: "2 つ目以降の読み上げは text を書いてください",
+  objectNumberDuplicate:
+    "番号 {number} は、このステップの同じ種類の前のオブジェクトが使っています。開くときに新しい番号を振ります。新しく足すオブジェクトには number を書かないでください",
   zoomKeyOutside: "枠の時刻 {t} 秒がズームの区間({start}〜{end} 秒)の外です",
   zoomKeysOrder: "枠は時刻の早い順に、同じ時刻を重ねずに並べてください",
   pointsOrder: "点は時刻の早い順に並べてください",

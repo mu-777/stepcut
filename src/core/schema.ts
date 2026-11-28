@@ -114,7 +114,14 @@ const transitionSchema = z.union([
   }),
 ]);
 
+/**
+ * 名前の番号(「四角 2」の 2)。ステップの中で、ポインター・四角・矢印・テキストの種類ごとに重ならない 1 以上の整数。
+ * 省略すると読み込むときに種類の中でいちばん大きい番号の次を振る(重なっていれば後のものを振り直す)
+ */
+const objectNumber = z.number().int().min(1).optional();
+
 const annotationBase = {
+  number: objectNumber,
   mode: z.enum(["line", "freehand"]),
   path: z.array(pointSchema).min(2),
   end: time.optional(),
@@ -133,6 +140,7 @@ const xySchema = z.strictObject({ x: z.number(), y: z.number() });
 
 /** 図形が出ている間。start〜end(省略するとステップの終わりまで)はステップ内の出力時刻 */
 const shapeTiming = {
+  number: objectNumber,
   start: time,
   end: time.optional(),
   enter: transitionSchema.optional(),

@@ -150,6 +150,75 @@ export function stepObjects(step: Step, project?: Project): ObjectRef[] {
 /** ポインター(時刻付きの点の列を持つ)か */
 export const isPath = (o: AnyObject): o is Pointer => "mode" in o;
 
+/** 番号を分ける組。ポインターは見た目によらず 1 つの組、図形は種類(四角・矢印・テキスト)ごと */
+export function numberGroup(o: AnyObject): string {
+  return isPath(o) ? "pointer" : o.type;
+}
+
+/**
+ * ステップの中で番号が重なっているオブジェクト(配列の順で先のものが番号を持ち、後のものが重なり)。
+ * 番号は組(numberGroup)ごとに分ける
+ */
+export function duplicateNumbers(step: Step): { ref: ObjectRef; number: number }[] {
+  const used = new Map<string, Set<number>>();
+  const out: { ref: ObjectRef; number: number }[] = [];
+  for (const ref of numberOrder(step)) {
+    const o = objectOf(step, ref);
+    if (!o || o.number === undefined) continue;
+    const set = used.get(numberGroup(o)) ?? new Set<number>();
+    used.set(numberGroup(o), set);
+    if (set.has(o.number)) out.push({ ref, number: o.number });
+    else set.add(o.number);
+  }
+  return out;
+}
+
+/** 番号を確かめる順: ポインター・図形それぞれの配列の順 */
+function numberOrder(step: Step): ObjectRef[] {
+  return [
+    ...(step.pointers ?? []).map((_, index) => ({ kind: "pointer" as const, index })),
+    ...(step.shapes ?? []).map((_, index) => ({ kind: "shape" as const, index })),
+  ];
+}
+
+/**
+ * 番号のないオブジェクトと、番号が重なったオブジェクト(後のもの)に、組の中でいちばん大きい番号の次を配列の順に振る。
+ * 番号は名前(「四角 2」)に使い、前面・背面や時刻を変えても変わらない。変わらなければ同じ step を返す
+ */
+export function numberStepObjects(step: Step): Step {
+  const dup = new Set(duplicateNumbers(step).map((d) => `${d.ref.kind}:${d.ref.index}`));
+  const max = new Map<string, number>();
+  let missing = dup.size > 0;
+  for (const ref of numberOrder(step)) {
+    const o = objectOf(step, ref);
+    if (!o) continue;
+    if (o.number === undefined) missing = true;
+    else max.set(numberGroup(o), Math.max(max.get(numberGroup(o)) ?? 0, o.number));
+  }
+  if (!missing) return step;
+  const fix = <T extends AnyObject>(o: T, kind: ObjectKind, index: number): T => {
+    if (o.number !== undefined && !dup.has(`${kind}:${index}`)) return o;
+    const n = (max.get(numberGroup(o)) ?? 0) + 1;
+    max.set(numberGroup(o), n);
+    return { ...o, number: n };
+  };
+  const next: Step = { ...step };
+  if (step.pointers) next.pointers = step.pointers.map((o, i) => fix(o, "pointer", i));
+  if (step.shapes) next.shapes = step.shapes.map((o, i) => fix(o, "shape", i));
+  return next;
+}
+
+/** 全ステップのオブジェクトに番号を振る(numberStepObjects)。変わらなければ同じ project を返す */
+export function numberObjects(p: Project): Project {
+  let changed = false;
+  const steps = p.steps.map((s) => {
+    const n = numberStepObjects(s);
+    if (n !== s) changed = true;
+    return n;
+  });
+  return changed ? { ...p, steps } : p;
+}
+
 /** 出ている間(ステップ内の出力時刻)。end を書いていなければステップの終わりまで */
 export function objectWindow(o: AnyObject, stepDuration: number): { start: number; end: number } {
   const start = isPath(o) ? (o.path[0]?.t ?? 0) : o.start;

@@ -33,6 +33,7 @@ import {
   type AnyObject,
   isScreenAnchored,
   moveObject,
+  numberObjects,
   type ObjectRef,
   objectOf,
   objectWindow,
@@ -302,8 +303,8 @@ export function App() {
   }, [selection]);
 
   const update = useCallback((fn: (p: Project) => Project, key?: string) => {
-    // 録画の枠が変わったら、位置を書いたテロップも枠に合わせて動かす
-    setHist((h) => commit(h, followCaptions(h.present, fn(h.present)), key ?? null));
+    // 録画の枠が変わったら、位置を書いたテロップも枠に合わせて動かす。新しいオブジェクトには番号を振る
+    setHist((h) => commit(h, numberObjects(followCaptions(h.present, fn(h.present))), key ?? null));
   }, []);
 
   // 状態は ref 経由でプレーヤーに渡す(再生中のループが古い値を見ないように)

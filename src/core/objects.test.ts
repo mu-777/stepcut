@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import { shiftStepElements, splitStep } from "./edit";
 import {
   arrowPolygon,
+  duplicateNumbers,
   highlightPathAt,
   isPath,
   isScreenAnchored,
   moveObject,
+  numberObjects,
+  numberStepObjects,
   objectAlpha,
   objectImages,
   objectWindow,
@@ -338,5 +341,56 @@ describe("位置をずらす", () => {
     expect(moveObject(image, 1, 2)).toMatchObject({ rect: { x: 1, y: 2, w: 10, h: 10 } });
     const arrow: Shape = { type: "arrow", start: 0, from: { x: 0, y: 0 }, to: { x: 5, y: 5 } };
     expect(moveObject(arrow, -1, 1)).toMatchObject({ from: { x: -1, y: 1 }, to: { x: 4, y: 6 } });
+  });
+});
+
+describe("オブジェクトの番号", () => {
+  const rect = (number?: number): Shape => ({
+    type: "rect",
+    start: 0,
+    rect: { x: 0, y: 0, w: 10, h: 10 },
+    ...(number === undefined ? {} : { number }),
+  });
+  const arrow: Shape = { type: "arrow", start: 0, from: { x: 0, y: 0 }, to: { x: 5, y: 5 } };
+  const step = (extra: Partial<Step>): Step => ({
+    id: "s",
+    source: "a",
+    segments: [{ in: 0, out: 10 }],
+    ...extra,
+  });
+
+  it("番号のないものに、種類ごとに最大の番号の次を配列の順に振る", () => {
+    const s = numberStepObjects(
+      step({ shapes: [rect(3), rect(), arrow, rect()], pointers: [pointer, highlight] }),
+    );
+    expect(s.shapes?.map((x) => x.number)).toEqual([3, 4, 1, 5]);
+    // ポインターは見た目(蛍光ペン)によらず 1 つの組
+    expect(s.pointers?.map((x) => x.number)).toEqual([1, 2]);
+  });
+
+  it("重なった番号は配列で後のものを振り直し、検証の警告にする", () => {
+    const st = step({ shapes: [rect(2), rect(2), rect(1)] });
+    expect(duplicateNumbers(st)).toEqual([{ ref: { kind: "shape", index: 1 }, number: 2 }]);
+    expect(numberStepObjects(st).shapes?.map((x) => x.number)).toEqual([2, 3, 1]);
+    const r = parseProject({ ...base, steps: [st] });
+    expect(r.ok).toBe(true);
+    expect(r.warnings.map((w) => [w.path, w.code])).toEqual([
+      ["steps[0].shapes[1].number", "objectNumberDuplicate"],
+    ]);
+    if (r.ok) expect(r.project.steps[0]?.shapes?.map((x) => x.number)).toEqual([2, 3, 1]);
+  });
+
+  it("番号がそろっていれば同じものを返す(前面・背面を入れ替えても番号は変わらない)", () => {
+    const st = step({ shapes: [rect(2), rect(1)] });
+    expect(numberStepObjects(st)).toBe(st);
+    const p = { ...base, steps: [st] };
+    expect(numberObjects(p)).toBe(p);
+  });
+
+  it("読み込むと番号を振る(番号は整数で 1 以上)", () => {
+    const r = parseProject({ ...base, steps: [step({ shapes: [rect(), arrow] })] });
+    expect(r.ok && r.project.steps[0]?.shapes?.map((x) => x.number)).toEqual([1, 1]);
+    expect(parseProject({ ...base, steps: [step({ shapes: [rect(0)] })] }).ok).toBe(false);
+    expect(parseProject({ ...base, steps: [step({ shapes: [rect(1.5)] })] }).ok).toBe(false);
   });
 });

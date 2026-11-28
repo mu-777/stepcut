@@ -238,7 +238,14 @@ function stepInfo(
       const o = objectOf(step, ref);
       const w = o ? objectWindow(o, entry.duration) : { start: 0, end: 0 };
       const type = ref.kind === "pointer" ? "pointer" : (o as { type?: string } | undefined)?.type;
-      return { kind: ref.kind, index: ref.index, type, start: r3(w.start), end: r3(w.end) };
+      return {
+        kind: ref.kind,
+        index: ref.index,
+        type,
+        number: o?.number,
+        start: r3(w.start),
+        end: r3(w.end),
+      };
     }),
   };
 }

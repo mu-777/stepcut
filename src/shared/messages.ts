@@ -16,6 +16,8 @@ export const MESSAGE_EN = {
   zoomsOverlap: "Zooms overlap",
   speechAfterVideo: "Narration starts after the end of the step's video",
   speechTextMissing: "Write text for the second and later narrations",
+  objectNumberDuplicate:
+    "number {number} is already used by an earlier object of the same type in this step. This one gets a new number when opened. Leave number out on new objects",
   zoomKeyOutside: "The frame at {t} s is outside the zoom ({start}–{end} s)",
   zoomKeysOrder: "List frames in time order, with no two at the same time",
   pointsOrder: "List points in time order",

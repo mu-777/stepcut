@@ -11,7 +11,7 @@ import {
   stepObjects,
 } from "../../core/objects";
 import type { Pointer, Project, Shape, Step } from "../../core/schema";
-import { t } from "./i18n";
+import { type MessageKey, t } from "./i18n";
 import { keyLabel } from "./keymap";
 import type { MenuItem } from "./timeline";
 
@@ -52,56 +52,37 @@ export function newKindTip(k: NewObjectKind): string {
 const paren = (base: string, inner: string) => `${base}${t("parenOpen")}${inner}${t("parenClose")}`;
 
 /**
- * 種類の名前。蛍光ペン・画像・文字は種類が分かるよう「ポインター(蛍光ペン)」「四角(画像)」
- * 「テキスト(文の 1 行目)」にする
+ * オブジェクトの名前。種類と番号(o.number)で「四角 2」にする。番号は前面・背面や時刻を変えても変わらない。
+ * 蛍光ペン・画像・文字は種類が分かるよう「ポインター 1(蛍光ペン)」「四角 2(画像)」「テキスト 1(文の 1 行目)」にする
  */
 export function objectLabel(o: AnyObject, kind: ObjectKind): string {
+  const named = (key: MessageKey) => (o.number === undefined ? t(key) : `${t(key)} ${o.number}`);
   if (kind === "pointer") {
     const st = (o as Pointer).style;
-    if (st?.image) return paren(t("objPointer"), t("pointerImage"));
-    return st?.preset === "highlighter" ? paren(t("objPointer"), t("pointerHighlighter")) : t("objPointer");
+    if (st?.image) return paren(named("objPointer"), t("pointerImage"));
+    return st?.preset === "highlighter"
+      ? paren(named("objPointer"), t("pointerHighlighter"))
+      : named("objPointer");
   }
   const s = o as Shape;
   if (s.type === "text") {
     const line = s.text.trim().split("\n")[0] ?? "";
     const short = line.length > 24 ? `${line.slice(0, 24)}…` : line;
-    return short ? paren(t("objText"), short) : t("objText");
+    return short ? paren(named("objText"), short) : named("objText");
   }
-  if (s.type === "rect" && s.image) return paren(t("objRect"), t("objImage"));
-  return t(KIND_LABEL[s.type]);
+  if (s.type === "rect" && s.image) return paren(named("objRect"), t("objImage"));
+  return named(KIND_LABEL[s.type]);
 }
 
-/** オブジェクトを始まりの時刻の順に並べたもの(同じ時刻なら描く順) */
+/** オブジェクトを始まりの時刻の順に並べたもの(同じ時刻なら前面のものを先に) */
 export function objectsByTime(step: Step, stepDuration: number): ObjectRef[] {
   return stepObjects(step)
     .map((ref, order) => {
       const o = objectOf(step, ref);
       return { ref, order, start: o ? objectWindow(o, stepDuration).start : 0 };
     })
-    .sort((a, b) => a.start - b.start || a.order - b.order)
+    .sort((a, b) => a.start - b.start || b.order - a.order)
     .map((x) => x.ref);
-}
-
-/**
- * ステップの中のオブジェクトの名前(キーは "種類:番号")。同じ名前が 2 つ以上あれば、
- * 始まりの時刻の順に「四角 1」「四角 2」と番号を付けて見分けられるようにする
- */
-export function objectLabels(step: Step, stepDuration: number): Map<string, string> {
-  const refs = objectsByTime(step, stepDuration);
-  const base = refs.map((ref) => {
-    const o = objectOf(step, ref);
-    return { key: `${ref.kind}:${ref.index}`, label: o ? objectLabel(o, ref.kind) : "" };
-  });
-  const total = new Map<string, number>();
-  for (const b of base) total.set(b.label, (total.get(b.label) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  const out = new Map<string, string>();
-  for (const b of base) {
-    const n = (seen.get(b.label) ?? 0) + 1;
-    seen.set(b.label, n);
-    out.set(b.key, (total.get(b.label) ?? 0) > 1 ? `${b.label} ${n}` : b.label);
-  }
-  return out;
 }
 
 export function listOf(step: Step, kind: ObjectKind): AnyObject[] {
@@ -196,10 +177,11 @@ export function objectMenu(
   return items;
 }
 
-/** 複製は少しずらして重ならないようにする */
+/** 複製は少しずらして重ならないようにする。番号は持たせない(新しい番号を振る) */
 function offsetCopy(o: AnyObject): AnyObject {
   const d = 24;
   const c = structuredClone(o);
+  delete c.number;
   if (isPath(c)) c.path = c.path.map((p) => ({ ...p, x: p.x + d, y: p.y + d }));
   else if (c.type === "arrow") {
     c.from = { x: c.from.x + d, y: c.from.y + d };
@@ -319,6 +301,8 @@ export function pasteObject(
 ): { project: Project; ref: ObjectRef } {
   const r3 = (n: number) => Math.round(n * 1000) / 1000;
   const c = structuredClone(object);
+  // 貼った先で新しい番号を振る
+  delete c.number;
   if (kx !== 1 || ky !== 1) {
     const sc = <P extends { x: number; y: number }>(p: P): P => ({
       ...p,

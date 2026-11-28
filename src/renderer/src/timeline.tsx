@@ -53,14 +53,7 @@ import { t } from "./i18n";
 import { Icon, type IconName } from "./icons";
 import { keyLabel } from "./keymap";
 import type { SourceMedia } from "./media";
-import {
-  NEW_OBJECT_KINDS,
-  type NewObjectKind,
-  newKindLabel,
-  objectLabel,
-  objectLabels,
-  objectMenu,
-} from "./objects-ui";
+import { NEW_OBJECT_KINDS, type NewObjectKind, newKindLabel, objectLabel, objectMenu } from "./objects-ui";
 import { quantize, type ThumbCache } from "./thumbs";
 
 export type Selection =
@@ -1460,7 +1453,6 @@ export function Timeline(props: {
           >
             {timeline.map((entry) => {
               const { step, index: i } = entry;
-              const labels = objectLabels(step, entry.duration);
               const om = props.media.get(step.source);
               return stepObjects(step).map((ref) => {
                 const o = objectOf(step, ref);
@@ -1493,7 +1485,7 @@ export function Timeline(props: {
                 );
                 const stick = STICK_PX / scale;
                 const outside = !!om && shapeOutsideVideo(o, om.width, om.height);
-                const label = labels.get(`${ref.kind}:${ref.index}`) ?? objectLabel(o, ref.kind);
+                const label = objectLabel(o, ref.kind);
                 return (
                   <Bar
                     key={`${i}-${ref.kind}-${ref.index}`}

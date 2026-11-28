@@ -1184,8 +1184,8 @@ function fakeVoicevox() {
   );
   const textTitle = await page.locator(".item-button .item-name", { hasText: "ここを押す" }).textContent();
   check(
-    ["テキスト(ここを押す)", "Text (ここを押す)"].includes(textTitle),
-    `右パネルのテキストの見出しは「テキスト(文)」 (${textTitle})`,
+    ["テキスト 1(ここを押す)", "Text 1 (ここを押す)"].includes(textTitle),
+    `右パネルのテキストの見出しは「テキスト 番号(文)」 (${textTitle})`,
   );
   // テキストはテロップと同じく、プレビュー上でその場で文を直せる(作ったときは入力欄が出ている)
   {
