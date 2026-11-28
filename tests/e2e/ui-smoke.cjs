@@ -991,6 +991,18 @@ function fakeVoicevox() {
   await page.getByRole("button", { name: /Read the caption text again|テロップの文に戻す/ }).click();
   await page.waitForTimeout(150);
   check((await speechBox.inputValue()) === capText, "「テロップの文に戻す」でテロップの文を読む");
+  const clearBtn = page.getByRole("button", { name: /^(Clear the text|読み上げを消す)$/ });
+  await clearBtn.click();
+  await page.waitForTimeout(150);
+  check(
+    (await speechBox.inputValue()) === "" &&
+      (await clearBtn.isDisabled()) &&
+      (await page.locator(".tl-bar.speech.empty").count()) >= 1,
+    "「読み上げを消す」で文が空になり、読み上げなしになる",
+  );
+  await page.getByRole("button", { name: /Read the caption text again|テロップの文に戻す/ }).click();
+  await page.waitForTimeout(150);
+  check((await speechBox.inputValue()) === capText, "消した後も「テロップの文に戻す」で戻せる");
 
   // フェードイン: ステップの頭は黒になる(プレビューの中央の明るさで見る)
   await thumbs.first().click();

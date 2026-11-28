@@ -1148,6 +1148,12 @@ button.icon.play {
   opacity: 0.5;
 }
 
+/* 読み上げの開始秒の横のトグル: 数値の欄の高さにそろえ、欄の幅を取らない */
+.speech-start > .check {
+  flex: 0 0 auto;
+  min-height: 26px;
+}
+
 .zoom {
   border: 1px solid var(--line);
   border-radius: 4px;

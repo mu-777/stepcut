@@ -55,7 +55,8 @@ import {
   withParam,
 } from "./fields";
 import { t } from "./i18n";
-import { withKey } from "./keymap";
+import { Icon } from "./icons";
+import { keyLabel, withKey } from "./keymap";
 import { ObjectDefaults, ObjectsList } from "./object-panel";
 import type { NewObjectKind } from "./objects-ui";
 import type { Selection } from "./timeline";
@@ -235,20 +236,23 @@ export function StepDetail(props: {
           {zooms.map((z, k) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: ズームは id を持たない
             <li key={k} className={selZoom === k ? "open" : ""}>
-              <button
-                type="button"
-                className={`item-button ${selZoom === k ? "selected" : ""}`}
-                aria-expanded={selZoom === k}
-                onClick={() => props.onSelectZoom(selZoom === k ? null : k)}
-              >
-                <span>
-                  {t("sectionZoom")} {k + 1}
-                </span>
-                <span className="muted">
-                  {fmtSec(z.start)} – {fmtSec(z.end)}
-                  {z.keys.length > 1 ? ` · ${t("zoomKey")} ×${z.keys.length}` : ""}
-                </span>
-              </button>
+              <div className="item-head">
+                <button
+                  type="button"
+                  className={`item-button ${selZoom === k ? "selected" : ""}`}
+                  aria-expanded={selZoom === k}
+                  onClick={() => props.onSelectZoom(selZoom === k ? null : k)}
+                >
+                  <span className="item-name">
+                    {t("sectionZoom")} {k + 1}
+                  </span>
+                  <span className="muted">
+                    {fmtSec(z.start)} – {fmtSec(z.end)}
+                    {z.keys.length > 1 ? ` · ${t("zoomKey")} ×${z.keys.length}` : ""}
+                  </span>
+                </button>
+                {selZoom === k && <ZoomActions {...props} k={k} />}
+              </div>
               {selZoom === k && <ZoomSection {...props} k={k} />}
             </li>
           ))}
@@ -752,28 +756,54 @@ function StepText(props: {
                 : setPiece(k, "text", { text: v })
             }
           />
-          {k === 0 &&
-            (synced ? (
-              <p className="hint">{t("speechFollowsCaption")}</p>
-            ) : (
-              <button type="button" className="small" onClick={() => set("speech.sync")(followCaption)}>
+          {k === 0 && (
+            <div className="row">
+              {/* テロップの文を読んでいるあいだは押せない */}
+              <button
+                type="button"
+                className="small"
+                disabled={synced}
+                onClick={() => set("speech.sync")(followCaption)}
+              >
                 {t("speechResetToCaption")}
               </button>
-            ))}
-          <div className="row">
+              {/* 文を空にすると何も読まない(読み上げの枠は残るので、文を書けばまた読む) */}
+              <button
+                type="button"
+                className="small"
+                title={t("speechClearHint")}
+                disabled={!synced && p.text === ""}
+                onClick={() => setPiece(0, "text", { text: "" })}
+              >
+                {t("speechClear")}
+              </button>
+            </div>
+          )}
+          {/* 開始秒を書いていなければ自動(1 つ目は共通設定の遅れ、2 つ目からは前の直後)。自動のあいだも
+              欄には自動の秒を出して直せるようにし、自動と違う秒にしたらその秒を書く(トグルが外れる)。
+              トグルを入れ直すと秒を消して自動に戻す */}
+          <div className="row speech-start">
             <NumField
               label={t("speechStart")}
               value={p.start}
               min={0}
-              placeholder={
-                k === 0
-                  ? String(speechStartOffset(project))
-                  : `${t("speechAfterPrev")} (${(times[k]?.start ?? 0).toFixed(2)})`
-              }
+              placeholder={(Math.round((times[k]?.start ?? 0) * 100) / 100).toString()}
               onChange={(v) => {
+                if (p.start === undefined && (v === undefined || Math.abs(v - (times[k]?.start ?? 0)) < 1e-6))
+                  return;
                 setPiece(k, "start", { start: v });
                 if (v !== undefined) props.onSeekLocal(index, v);
               }}
+            />
+            <CheckField
+              label={k === 0 ? t("speechStartFollowCommon") : t("speechAfterPrev")}
+              title={k === 0 ? t("speechStartFollowCommonTip") : undefined}
+              value={p.start === undefined}
+              onChange={(on) =>
+                setPiece(k, "start", {
+                  start: on ? undefined : Math.round((times[k]?.start ?? 0) * 1000) / 1000,
+                })
+              }
             />
             {status?.durations[k] ? <p className="hint">{status.durations[k]?.toFixed(2)} s</p> : null}
           </div>
@@ -826,6 +856,8 @@ function StepText(props: {
               ? t("speechPending")
               : `▶ ${t("previewSpeech")}`}
         </button>
+      </div>
+      <div className="row">
         <button
           type="button"
           onClick={() =>
@@ -1247,21 +1279,97 @@ function ZoomSection(props: {
         value={keep}
         onChange={(v) => setZoom("keepAspect", { keepAspect: v ? true : undefined })}
       />
-      <div className="row">
-        {!drawing && (
+      {!drawing && (
+        <div className="row">
           <button type="button" onClick={() => props.onDrawZoom(index, k, ki)}>
             {t("drawRect")}
           </button>
-        )}
-        <button
-          type="button"
-          className="small"
-          onClick={() => set("zooms")((s) => ({ ...s, zooms: s.zooms?.filter((_, i) => i !== k) }))}
-        >
-          {t("remove")}
-        </button>
-      </div>
+        </div>
+      )}
     </Section>
+  );
+}
+
+/**
+ * ズーム k の複製の区間。終わりの直後から同じ長さで置き、次のズーム・ステップの終わりまでに収める。
+ * 置ける長さ(0.1 秒)がなければ null
+ */
+function duplicateZoomSpan(
+  step: Step,
+  k: number,
+  stepDuration: number,
+): { start: number; end: number } | null {
+  const z = step.zooms?.[k];
+  if (!z) return null;
+  const others = (step.zooms ?? []).filter((_, i) => i !== k);
+  const start = z.end;
+  const hi = Math.min(stepDuration, ...others.filter((x) => x.start >= start - 1e-6).map((x) => x.start));
+  const end = Math.min(hi, start + (z.end - z.start));
+  if (end - start < 0.1 || others.some((x) => x.start < start - 1e-6 && x.end > start + 1e-6)) return null;
+  return { start, end };
+}
+
+/** 開いたズームの見出しの右に置く、複製と削除のアイコン(オブジェクトの項目と同じ並び) */
+function ZoomActions(props: {
+  project: Project;
+  update: Update;
+  index: number;
+  k: number;
+  stepDuration: number;
+  onSelectZoom: (zoom: number | null) => void;
+  onSeekLocal: (step: number, local: number) => void;
+}) {
+  const { project, index, k } = props;
+  const step = project.steps[index];
+  if (!step) return null;
+  const set = (key: string) => patchStep(props.update, index, key);
+  const span = duplicateZoomSpan(step, k, props.stepDuration);
+  const items = [
+    {
+      label: t("objectDuplicate"),
+      icon: "duplicate" as const,
+      disabled: !span,
+      title: span ? t("objectDuplicate") : t("zoomDuplicateNoRoom"),
+      action: () => {
+        if (!span) return;
+        const n = step.zooms?.length ?? 0;
+        set("zoom-dup")((s) => {
+          const z = s.zooms?.[k];
+          if (!z) return s;
+          const moved = retimeZoom(structuredClone(z), span.start, span.start + (z.end - z.start));
+          return { ...s, zooms: [...(s.zooms ?? []), retimeZoom(moved, span.start, span.end)] };
+        });
+        props.onSeekLocal(index, span.start);
+        props.onSelectZoom(n);
+      },
+    },
+    {
+      label: t("remove"),
+      icon: "trash" as const,
+      disabled: false,
+      title: `${t("remove")} (${keyLabel("delete")})`,
+      action: () => {
+        set("zooms")((s) => ({ ...s, zooms: s.zooms?.filter((_, i) => i !== k) }));
+        props.onSelectZoom(null);
+      },
+    },
+  ];
+  return (
+    <span className="item-actions">
+      {items.map((m) => (
+        <button
+          key={m.label}
+          type="button"
+          className="small icon-btn"
+          title={m.title}
+          aria-label={m.label}
+          disabled={m.disabled}
+          onClick={m.action}
+        >
+          <Icon name={m.icon} />
+        </button>
+      ))}
+    </span>
   );
 }
 
