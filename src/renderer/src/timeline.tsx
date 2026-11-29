@@ -51,7 +51,7 @@ import {
 } from "../../core/timeline";
 import { t } from "./i18n";
 import { Icon, type IconName } from "./icons";
-import { keyLabel } from "./keymap";
+import { keyLabel, withKey } from "./keymap";
 import type { SourceMedia } from "./media";
 import { NEW_OBJECT_KINDS, type NewObjectKind, newKindLabel, objectLabel, objectMenu } from "./objects-ui";
 import { quantize, type ThumbCache } from "./thumbs";
@@ -277,6 +277,8 @@ const SNAP_PX = 6;
 const STICK_PX = 24;
 /** 再生ヘッドを吸着させる距離 */
 const SEEK_SNAP_PX = 8;
+/** 分割のボタンを出さない、クリップの端からの距離(px)。端の取っ手(7px)とボタンの半分の幅より広く取る */
+const SPLIT_EDGE_PX = 14;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
@@ -605,6 +607,20 @@ export function Timeline(props: {
 
   /** 録画の音を全体で鳴らすか(タイムラインの映像の段の切り替え) */
   const projectSound = project.audio?.source?.enabled !== false;
+
+  /**
+   * 再生ヘッドに重ねる分割のボタン(][)で切る位置。止まっているときだけ出す(再生中は流れて押せない)。
+   * クリップの端の近く(端の取っ手と重なる)と、切っても変わらない所では出さない
+   */
+  const splitAt = (() => {
+    if (props.playing) return null;
+    const entry = timeline.find((e) => time > e.start && time < e.start + e.duration);
+    if (!entry) return null;
+    const local = time - entry.start;
+    if (local * scale < SPLIT_EDGE_PX || (entry.duration - local) * scale < SPLIT_EDGE_PX) return null;
+    if (splitStep(project, entry.index, local, true) === project) return null;
+    return { step: entry.index, local };
+  })();
 
   const clipMenu = (e: React.MouseEvent, entry: TimelineEntry) => {
     e.preventDefault();
@@ -1023,6 +1039,20 @@ export function Timeline(props: {
                 </div>
               );
             })}
+            {/* 再生ヘッドに重ねる分割のボタン(][)。すき間に再生ヘッドの線が通る。押すと再生位置でステップを分割する(S キーと同じ) */}
+            {splitAt && (
+              <button
+                type="button"
+                className="tl-split"
+                style={{ left: time * scale + 1 }}
+                title={withKey(t("splitTip"), "split")}
+                aria-label={t("splitTip")}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => update((p) => splitStep(p, splitAt.step, splitAt.local, true))}
+              >
+                <Icon name="split" />
+              </button>
+            )}
           </div>
 
           {/* テロップ。ダブルクリックで作る・選ぶ */}

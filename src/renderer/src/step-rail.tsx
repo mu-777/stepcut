@@ -6,12 +6,32 @@ import { useState } from "react";
 import { sourceTimeAt, type TimelineEntry } from "../../core/timeline";
 import { t } from "./i18n";
 import { Icon } from "./icons";
+import { keyLabel } from "./keymap";
 import type { SourceMedia } from "./media";
 import { quantize, type ThumbCache } from "./thumbs";
 import { ThumbTile } from "./timeline";
 
 /** ステップの並べ替えのドラッグで運ぶデータの種類(ファイルのドロップと区別する) */
 const STEP_DRAG = "application/x-stepcut-step";
+
+/**
+ * ステップの分け方の案内。文の {icon}(1 つ)を、タイムラインの分割のボタンと同じ見た目にする。
+ * 分割のキーが割り当ててあれば、今のキーも添える
+ */
+function SplitHint() {
+  const [before, after = ""] = t("splitHint").split("{icon}");
+  const key = keyLabel("split");
+  return (
+    <li className="rail-hint">
+      {before}
+      <span className="rail-hint-icon">
+        <Icon name="split" />
+      </span>
+      {after}
+      {key && <span className="rail-hint-key">{t("splitHintKey").replace("{key}", key)}</span>}
+    </li>
+  );
+}
 
 export function StepRail(props: {
   timeline: TimelineEntry[];
@@ -172,6 +192,8 @@ export function StepRail(props: {
             </li>
           );
         })}
+        {/* 録画を取り込んだ直後(ステップが 1 つ)だけ、ステップの分け方を添える */}
+        {props.timeline.length === 1 && <SplitHint />}
       </ol>
       {/* 録画がないときは「全体」より下を埋める大きなボタン、あるときは「全体」と同じ形のボタン。どちらも文字を添える */}
       <button

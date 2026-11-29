@@ -154,6 +154,7 @@ function fakeVoicevox() {
   /** サムネイル i の横に出ている ID・長さ・テロップの文 */
   const tipOf = (i) => thumbs.nth(i).locator(".rail-text").textContent();
   check((await thumbs.count()) === 2, "プロジェクトを開いてサムネイルが 2 つ並ぶ");
+  check((await page.locator(".rail-hint").count()) === 0, "ステップが 2 つ以上なら、分け方の案内は出さない");
   check((await page.locator(".tl-clip").count()) === 2, "タイムラインにクリップが 2 つ");
   check((await page.locator(".tl-tile canvas").count()) > 0, "クリップにサムネイルが並ぶ");
   check((await tipOf(0)).includes("最初のステップ"), "サムネイルの横にテロップの文が出る");
@@ -299,6 +300,27 @@ function fakeVoicevox() {
   );
   await page.getByRole("button", { name: /^(Undo|元に戻す)$/ }).click();
   check((await thumbs.count()) === 2, "Undo で 2 つに戻る");
+
+  // 再生ヘッドの分割のボタン(][)。止まっていてクリップの途中なら出て、押すと分割する。
+  // ステップの切れ目(先頭)と再生中は出さない
+  const splitBtn = page.locator(".tl-split");
+  check((await splitBtn.count()) === 1, "クリップの途中で止まっていると、再生ヘッドに分割のボタンが出る");
+  await page.locator(".transport button.play").click();
+  await page.waitForTimeout(300);
+  const splitWhilePlaying = await splitBtn.count();
+  await page.locator(".transport button.play").click();
+  check(splitWhilePlaying === 0, "再生中は分割のボタンを出さない");
+  await splitBtn.click();
+  await page.waitForTimeout(200);
+  check((await thumbs.count()) === 3, "分割のボタンを押すと分割してステップが 3 つになる");
+  // 分割の直後は読み上げの長さを測り直してステップの長さが変わることがあるので、落ち着くまで待つ
+  await splitBtn.waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
+  check((await splitBtn.count()) === 0, "分割した所(ステップの切れ目)では分割のボタンを出さない");
+  await page.getByRole("button", { name: /^(Undo|元に戻す)$/ }).click();
+  await page.keyboard.press("Home");
+  await page.waitForTimeout(100);
+  check((await splitBtn.count()) === 0, "先頭(ステップの切れ目)では分割のボタンを出さない");
+  check((await thumbs.count()) === 2, "分割のボタンの分割も Undo で戻る");
 
   // クリップの右端を左へドラッグして Out を詰める(1 回のドラッグは Undo 1 回分)
   const c1 = await page.locator(".tl-clip").nth(0).boundingBox();
@@ -1838,6 +1860,12 @@ function fakeVoicevox() {
         (await len.inputValue()) === "3" &&
         (await page.getByLabel(/^(Speed|速度)/).count()) === 0,
       "画像を足すと 3 秒のステップになり、設定は長さだけ(速度・In/Out はない)",
+    );
+    const hint = page.locator(".rail-hint");
+    check(
+      (await hint.count()) === 1 &&
+        ((await hint.locator(".rail-hint-key").textContent()) ?? "").includes("S"),
+      "ステップが 1 つのときは、分け方の案内を出す(分割のキーも添える)",
     );
     await page.keyboard.press("Home");
     await page.waitForTimeout(400);
