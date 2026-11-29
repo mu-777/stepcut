@@ -840,6 +840,11 @@
             "items": {
               "type": "object",
               "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
                 "mode": {
                   "type": "string",
                   "enum": [
@@ -1005,6 +1010,11 @@
                       "type": "string",
                       "const": "rect"
                     },
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
                     "start": {
                       "type": "number",
                       "minimum": 0
@@ -1165,6 +1175,11 @@
                       "type": "string",
                       "const": "arrow"
                     },
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
                     "start": {
                       "type": "number",
                       "minimum": 0
@@ -1318,6 +1333,11 @@
                     "type": {
                       "type": "string",
                       "const": "text"
+                    },
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
                     },
                     "start": {
                       "type": "number",

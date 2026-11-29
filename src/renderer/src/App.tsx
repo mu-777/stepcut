@@ -33,6 +33,7 @@ import {
   type AnyObject,
   isScreenAnchored,
   moveObject,
+  numberObjects,
   type ObjectRef,
   objectOf,
   objectWindow,
@@ -49,6 +50,7 @@ import {
   type SpeechEngineSettings,
   type Voice,
 } from "../../shared/api";
+import { AppError, msg } from "../../shared/messages";
 import { api } from "./api";
 import { BackgroundStore } from "./backgrounds";
 import { frameGeometry, screenGeometry, toOutput, toSource } from "./compositor";
@@ -82,7 +84,7 @@ import {
 import { PLAYBACK_RATES, type Player, type PlayerState } from "./player";
 import { Preview } from "./preview";
 import { SettingsDialog } from "./settings-dialog";
-import { SpeechStore } from "./speech";
+import { groupSpeechErrors, SpeechStore } from "./speech";
 import { StepRail } from "./step-rail";
 import { ThumbCache } from "./thumbs";
 import {
@@ -128,17 +130,18 @@ function issuePath(path: string): string {
   const m = /^steps\[(\d+)\]/.exec(path);
   return m ? `${t("step")} ${Number(m[1]) + 1} (${path})` : path;
 }
-
 export function App() {
   const [hist, setHist] = useState<History>(() => initHistory(newProject()));
   const project = hist.present;
   const [selection, setSelection] = useState<Selection>({ kind: "project" });
   const [media, setMedia] = useState<Map<string, SourceMedia>>(new Map());
-  /** 読めなかった素材(録画・画像)。missing はファイルがない */
+  /** 読めなかった素材(録画・画像)。missing はファイルがない。known は文が場所と直し方を含む(AppError) */
   const [mediaErrors, setMediaErrors] = useState<
-    { id: string; path: string; message: string; missing: boolean }[]
+    { id: string; path: string; message: string; missing: boolean; known: boolean }[]
   >([]);
   const [speechVersion, setSpeechVersion] = useState(0);
+  /** 読み上げの生成をやり直すときに増やす(問題の「再試行」) */
+  const [speechRetry, setSpeechRetry] = useState(0);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
@@ -272,18 +275,29 @@ export function App() {
     return [...(r.ok ? [] : r.errors), ...r.warnings];
   }, [project]);
   /** 上端に出すプロジェクトの問題。閉じたときの中身(problemKey)を覚え、中身が変わるまで出さない */
-  const problemLines = [
-    ...mediaErrors.map((m) => ({
-      text: m.missing
-        ? `${t("sourceMissing")}: ${m.path}`
-        : `${t("sourceUnreadable")}: ${m.path} (${m.message})`,
+  const problemLines: { text: string; error: boolean; relink?: string; retry?: boolean }[] = [
+    // ステップが使う素材だけ(書き出しも使わない素材は開かない。使うステップを消せば問題も消える)
+    ...mediaErrors
+      .filter((m) => project.steps.some((s) => s.source === m.id))
+      .map((m) => ({
+        text: m.missing
+          ? `${t("sourceMissing")}: ${m.path}${t("sourceMissingHint")}`
+          : m.known
+            ? `${m.message}${t("orDeleteSteps")}`
+            : `${t("sourceUnreadable")}: ${m.path} (${m.message})${t("sourceUnreadableHint")}`,
+        error: true,
+        relink: m.id,
+      })),
+    // 読み上げを生成できなかったステップ(speechVersion で再描画されるたびに読み直す)。
+    // エンジンにつながらないときは全ステップが同じ文になるので、同じ文のステップを 1 行にまとめる
+    ...groupSpeechErrors(speech.stepErrors(project)).map((g) => ({
+      text: `${t("step")} ${g.steps.join(", ")}: ${msgText(msg("speechFailed", { detail: g.text }))}`,
       error: true,
-      relink: m.id as string | undefined,
+      retry: true,
     })),
     ...issues.map((i) => ({
       text: `${issuePath(i.path)}: ${msgText(i)}`,
       error: false,
-      relink: undefined as string | undefined,
     })),
   ];
   const problemKey = problemLines.map((p) => p.text).join("\n");
@@ -302,8 +316,8 @@ export function App() {
   }, [selection]);
 
   const update = useCallback((fn: (p: Project) => Project, key?: string) => {
-    // 録画の枠が変わったら、位置を書いたテロップも枠に合わせて動かす
-    setHist((h) => commit(h, followCaptions(h.present, fn(h.present)), key ?? null));
+    // 録画の枠が変わったら、位置を書いたテロップも枠に合わせて動かす。新しいオブジェクトには番号を振る
+    setHist((h) => commit(h, numberObjects(followCaptions(h.present, fn(h.present))), key ?? null));
   }, []);
 
   // 状態は ref 経由でプレーヤーに渡す(再生中のループが古い値を見ないように)
@@ -343,7 +357,13 @@ export function App() {
           next.set(s.id, await openMedia(path));
         } catch (e) {
           const message = errorText(e);
-          errors.push({ id: s.id, path: s.path, message, missing: /ENOENT/.test(message) });
+          errors.push({
+            id: s.id,
+            path: s.path,
+            message,
+            missing: /ENOENT/.test(message),
+            known: e instanceof AppError,
+          });
         }
       }
       if (alive) {
@@ -364,7 +384,9 @@ export function App() {
     };
   }, [project.sources, filePath, thumbs]);
 
-  // 読み上げを用意する(入力が落ち着いてから)
+  // 読み上げを用意する(入力が落ち着いてから)。失敗したものは、再試行・アプリの設定を閉じたとき
+  // (エンジンを有効にした・場所を変えた)にも作り直す(失敗は覚えておらず、load がまた生成する)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: speechRetry・speechEngines は作り直しのきっかけ
   useEffect(() => {
     const timer = setTimeout(() => {
       speech
@@ -379,7 +401,7 @@ export function App() {
       setSpeechVersion((v) => v + 1);
     }, 600);
     return () => clearTimeout(timer);
-  }, [project, speech]);
+  }, [project, speech, speechRetry, speechEngines]);
 
   // 停止中の表示を更新する。画面に出す前に描き直し、編集中の枠と映像を同じフレームで動かす
   // biome-ignore lint/correctness/useExhaustiveDependencies: 表示に関わる値が変わったら描き直す
@@ -653,7 +675,6 @@ export function App() {
   const speechStatus = useMemo(() => {
     if (!tgtStep) return null;
     return {
-      error: speech.error(project, tgtStep),
       pending: speech.isPending(project, tgtStep),
       durations: speech.stepDurations(project, tgtStep),
     };
@@ -1437,6 +1458,11 @@ ${t("renameTip")}`}
                       onClick={() => void relinkSource(p.relink as string)}
                     >
                       {t("relinkSource")}
+                    </button>
+                  )}
+                  {p.retry && (
+                    <button type="button" className="small" onClick={() => setSpeechRetry((n) => n + 1)}>
+                      {t("retrySpeech")}
                     </button>
                   )}
                 </li>

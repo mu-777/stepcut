@@ -108,20 +108,19 @@ jobs:
       # 標準出力はファイルに受ける(.claude/rules/e2e.md)。
       # 音声なしの動画は読み上げを外して作る(Azure を呼ばない。長さは文字数から見積もる)。Azure で読むのは使い方の動画だけ。
       # LP_APP_ENGINES: 使い方の動画を録画するアプリにも同じ Azure の設定を写す(画面での書き出しの読み上げのため)。
-      # --skip-screens: 編集画面の画像は撮り直さず、置いてあるものを使う(紹介ページから外す予定のため)
       - name: 作り直す(日本語)
         env:
           LP_APP_ENGINES: default
         run: |
           mkdir -p test-output
-          node scripts/make-lp-media.cjs --require-narration --skip-screens > test-output/lp-media.log 2>&1 || { tail -50 test-output/lp-media.log; exit 1; }
+          node scripts/make-lp-media.cjs --require-narration > test-output/lp-media.log 2>&1 || { tail -50 test-output/lp-media.log; exit 1; }
           cat test-output/lp-media.log
 
       - name: 作り直す(英語)
         env:
           LP_APP_ENGINES: default
         run: |
-          node scripts/make-lp-media.cjs --lang en --require-narration --skip-screens > test-output/lp-media-en.log 2>&1 || { tail -50 test-output/lp-media-en.log; exit 1; }
+          node scripts/make-lp-media.cjs --lang en --require-narration > test-output/lp-media-en.log 2>&1 || { tail -50 test-output/lp-media-en.log; exit 1; }
           cat test-output/lp-media-en.log
 
       # 中身を確かめる用(場面の一覧・ログ・使い方の動画のプロジェクト)。失敗したときも置く

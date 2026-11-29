@@ -70,7 +70,6 @@
           <li><a href="https://github.com/mu-777/stepcut">GitHub</a></li>
         </ul>
         <a class="lang" href="/ja/" hreflang="ja" lang="ja" onclick="try{localStorage.setItem('stepcut-lang','ja')}catch(e){}">日本語</a>
-        <a class="btn pri sm" href="#download">Download</a>
       </div>
     </header>
 
@@ -79,18 +78,18 @@
         <div class="wrap">
           <div>
             <img class="hero-logo" src="/assets/logo.svg" alt="StepCut" width="293" height="98" />
-            <span class="pill">Free and open source · Windows 10 / 11</span>
+            <span class="pill">Free · No account needed · Windows 10 / 11</span>
             <h1><span>Turn recordings</span> <span>into videos that explain.</span></h1>
             <p class="lead">
               Split a recording into steps and explain each one with captions, narration, zoom, and a pointer. Use it for how-to guides, product demos, walkthroughs of slides, and more.
             </p>
             <div class="cta">
-              <a class="btn pri" href="https://github.com/mu-777/stepcut/releases/latest/download/StepCut-Setup.exe">
+              <!-- ファイルを直接指さず、下のダウンロードの節へ送る(ファイルを開くと出る Windows の警告の案内を必ず目にするように) -->
+              <a class="btn pri" href="#download">
                 <svg aria-hidden="true"><use href="#win" /></svg>Download for Windows
               </a>
               <a class="btn sec" href="https://github.com/mu-777/stepcut">View on GitHub</a>
             </div>
-            <p class="meta">No account needed · Works offline</p>
           </div>
           <div>
             <!-- 動画・画像は scripts/make-lp-media.cjs --lang en が StepCut で作る(docs/lp-media.md) -->
@@ -196,22 +195,22 @@
           </div>
           <div class="flow">
             <div>
-              <small>STEP 1</small>
+              <small>1</small>
               <h3>Add a recording</h3>
               <p>Open an mp4 you recorded. You can add images too.</p>
             </div>
             <div>
-              <small>STEP 2</small>
+              <small>2</small>
               <h3>Split into steps</h3>
               <p>Split where the explanation changes. Only the parts you need become steps.</p>
             </div>
             <div>
-              <small>STEP 3</small>
+              <small>3</small>
               <h3>Write captions</h3>
               <p>Write one sentence per step. It is read aloud. Add a zoom or a pointer where you want to draw attention.</p>
             </div>
             <div>
-              <small>STEP 4</small>
+              <small>4</small>
               <h3>Export</h3>
               <p>You get an mp4.</p>
             </div>
@@ -255,7 +254,7 @@
                 ></video>
                 <span class="sound" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
               </div>
-              <figcaption>Narration<small>Captions are read aloud, so you don't need to record</small></figcaption>
+              <figcaption>Narration<small>Captions are read aloud, so you don't need to record your voice</small></figcaption>
             </figure>
             <figure>
               <div class="frame">
@@ -376,13 +375,11 @@
       <section id="uses">
         <div class="wrap">
           <h2 class="sec-t">Use cases</h2>
-          <p class="sec-l">Every video here was made with StepCut. Next to each one is the editor used to make it.</p>
+          <p class="sec-l">Every video here was made with StepCut.</p>
           <div class="use">
             <div class="use-t">
-              <div>
-                <h3>Show how to do something</h3>
-                <p>Show where to click with a pointer and a box. Speed up slow parts, such as typing.</p>
-              </div>
+              <h3>Show how to do something</h3>
+              <p>Show where to click with a pointer and a box. Speed up slow parts, such as typing.</p>
               <ul class="tags">
                 <li>Steps</li>
                 <li>Pointer</li>
@@ -390,37 +387,24 @@
                 <li>Speed-up</li>
               </ul>
             </div>
-            <div class="use-m">
-              <figure>
-                <div class="frame">
-                  <video
-                    src="/media/en/use-steps.mp4"
-                    poster="/media/en/use-steps.jpg"
-                    width="1280"
-                    height="720"
-                    autoplay
-                    muted
-                    loop
-                    playsinline
-                    aria-label="A how-to video: open the request page, enter a subject and an amount, and submit"
-                  ></video>
-                </div>
-                <figcaption>Exported video</figcaption>
-              </figure>
-              <figure>
-                <div class="frame">
-                  <img src="/media/en/use-steps-app.png" width="1360" height="800" loading="lazy" alt="The StepCut editor making the how-to video, with three steps and lanes for the box and the pointer" />
-                </div>
-                <figcaption>Editor</figcaption>
-              </figure>
+            <div class="frame">
+              <video
+                src="/media/en/use-steps.mp4"
+                poster="/media/en/use-steps.jpg"
+                width="1280"
+                height="720"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="A how-to video: open the request page, enter a subject and an amount, and submit"
+              ></video>
             </div>
           </div>
           <div class="use">
             <div class="use-t">
-              <div>
-                <h3>Demo a product</h3>
-                <p>Zoom in on what matters and pause the video to explain it. Overlay text or a logo, and fade in and out.</p>
-              </div>
+              <h3>Demo a product</h3>
+              <p>Zoom in on what matters and pause the video to explain it. Overlay text or a logo, and fade in and out.</p>
               <ul class="tags">
                 <li>Zoom</li>
                 <li>Hold</li>
@@ -429,66 +413,42 @@
                 <li>Fade</li>
               </ul>
             </div>
-            <div class="use-m">
-              <figure>
-                <div class="frame">
-                  <video
-                    src="/media/en/use-demo.mp4"
-                    poster="/media/en/use-demo.jpg"
-                    width="1280"
-                    height="720"
-                    autoplay
-                    muted
-                    loop
-                    playsinline
-                    aria-label="A video that presents a sales chart while zooming in"
-                  ></video>
-                </div>
-                <figcaption>Exported video</figcaption>
-              </figure>
-              <figure>
-                <div class="frame">
-                  <img src="/media/en/use-demo-app.png" width="1360" height="800" loading="lazy" alt="The StepCut editor making the product demo, with the zoom area shown on the preview" />
-                </div>
-                <figcaption>Editor</figcaption>
-              </figure>
+            <div class="frame">
+              <video
+                src="/media/en/use-demo.mp4"
+                poster="/media/en/use-demo.jpg"
+                width="1280"
+                height="720"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="A video that presents a sales chart while zooming in"
+              ></video>
             </div>
           </div>
           <div class="use">
             <div class="use-t">
-              <div>
-                <h3>Walk through slides</h3>
-                <p>Images can be steps too. Line up your slides and narrate them while pointing with a highlighter and arrows.</p>
-              </div>
+              <h3>Walk through slides</h3>
+              <p>Images can be steps too. Line up your slides and narrate them while pointing with a highlighter and arrows.</p>
               <ul class="tags">
                 <li>Image steps</li>
                 <li>Highlighter</li>
                 <li>Arrow</li>
               </ul>
             </div>
-            <div class="use-m">
-              <figure>
-                <div class="frame">
-                  <video
-                    src="/media/en/use-slides.mp4"
-                    poster="/media/en/use-slides.jpg"
-                    width="1280"
-                    height="720"
-                    autoplay
-                    muted
-                    loop
-                    playsinline
-                    aria-label="A video that explains slide images with a highlighter and an arrow"
-                  ></video>
-                </div>
-                <figcaption>Exported video</figcaption>
-              </figure>
-              <figure>
-                <div class="frame">
-                  <img src="/media/en/use-slides-app.png" width="1360" height="800" loading="lazy" alt="The StepCut editor making the slide walkthrough, with two slide images as steps" />
-                </div>
-                <figcaption>Editor</figcaption>
-              </figure>
+            <div class="frame">
+              <video
+                src="/media/en/use-slides.mp4"
+                poster="/media/en/use-slides.jpg"
+                width="1280"
+                height="720"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="A video that explains slide images with a highlighter and an arrow"
+              ></video>
             </div>
           </div>
         </div>
@@ -518,7 +478,27 @@
           <h2 class="sec-t">FAQ</h2>
           <details>
             <summary>Is it free?</summary>
-            <p>Yes. It is open source under Apache-2.0, with no account and no payment.</p>
+            <p>
+              Yes. It is open source under Apache-2.0, with no account and no payment. Nothing is held back: exported videos have no watermark, there is no limit on how many you export or how long you can use it, and you can export in 4K.
+            </p>
+          </details>
+          <details>
+            <summary>When I open the downloaded file, Windows says "Windows protected your PC". Is it OK to open it?</summary>
+            <p>
+              This warning appears for apps without code signing, which proves who published them, and for apps that few people have used yet. StepCut is developed by <a href="https://mu-777.dev/">mu-777</a> as an individual. To keep it free, it is not code-signed, which costs money every year. The files you download are built automatically on GitHub from the source code published there. To open it, click "More info" and then "Run anyway".
+            </p>
+          </details>
+          <details>
+            <summary>Can I use it for work or commercial projects?</summary>
+            <p>
+              Yes. You can use it for internal guides, videos for customers, and commercial work. StepCut is provided without warranty, and the author is not responsible for any problems caused by using it. If you use VOICEVOX or Azure AI Speech for narration, check their terms as well.
+            </p>
+          </details>
+          <details>
+            <summary>How do I make the recording?</summary>
+            <p>
+              StepCut doesn't record your screen, so you open an mp4 recorded with another tool. Windows can record on its own: use the Snipping Tool on Windows 11, or the Game Bar (Windows key + G), which records the app you have open. You can also use PowerPoint's Insert &gt; Screen Recording (afterwards, right-click the video and choose Save Media as to get an mp4), or any screen recorder you already use. Images such as slides (png, jpg, webp) can be added as they are.
+            </p>
           </details>
           <details>
             <summary>Are my recordings or projects sent anywhere?</summary>
@@ -551,10 +531,12 @@
             <a class="btn sec" href="https://github.com/mu-777/stepcut/releases/latest/download/StepCut-Portable.exe">Portable version</a>
           </div>
           <p class="meta">Available as an installer and as a portable version that needs no installation</p>
-          <p class="note">
-            If you see "Windows protected your PC" on first launch, click "More info" and then "Run anyway". This appears
-            because the app is not code-signed.
-          </p>
+          <div class="note" role="note">
+            <p class="note-t"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5 1.5 21h21zm-1 6.5h2v6h-2zm0 7.5h2v2h-2z" /></svg>Windows shows a warning when you open the downloaded file</p>
+            <p>
+              If you see "Windows protected your PC", click <b>"More info"</b> and then <b>"Run anyway"</b>. StepCut is developed by <a href="https://mu-777.dev/">mu-777</a> as an individual. To keep it free, it is not code-signed, which costs money every year. That is why the warning appears.
+            </p>
+          </div>
         </div>
       </section>
     </main>

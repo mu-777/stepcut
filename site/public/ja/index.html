@@ -54,7 +54,6 @@
           <li><a href="https://github.com/mu-777/stepcut">GitHub</a></li>
         </ul>
         <a class="lang" href="/" hreflang="en" lang="en" onclick="try{localStorage.setItem('stepcut-lang','en')}catch(e){}">English</a>
-        <a class="btn pri sm" href="#download">ダウンロード</a>
       </div>
     </header>
 
@@ -63,18 +62,18 @@
         <div class="wrap">
           <div>
             <img class="hero-logo" src="/assets/logo.svg" alt="StepCut" width="293" height="98" />
-            <span class="pill">無料・オープンソース · Windows 10 / 11</span>
+            <span class="pill">無料 · アカウント登録不要 · Windows 10 / 11</span>
             <h1><span>録画を、</span><span>説明付きの動画に。</span></h1>
             <p class="lead">
               録画をステップに切って、テロップ・読み上げ・ズーム・ポインターで説明を付けます。操作の手順、製品のデモ、資料の解説などに使えます。
             </p>
             <div class="cta">
-              <a class="btn pri" href="https://github.com/mu-777/stepcut/releases/latest/download/StepCut-Setup.exe">
+              <!-- ファイルを直接指さず、下のダウンロードの節へ送る(ファイルを開くと出る Windows の警告の案内を必ず目にするように) -->
+              <a class="btn pri" href="#download">
                 <svg aria-hidden="true"><use href="#win" /></svg>Windows 版をダウンロード
               </a>
               <a class="btn sec" href="https://github.com/mu-777/stepcut">GitHub で見る</a>
             </div>
-            <p class="meta">アカウント登録なし · ネット接続なしで動く</p>
           </div>
           <div>
             <!-- 動画・画像は scripts/make-lp-media.cjs が StepCut で作る(docs/lp-media.md) -->
@@ -180,22 +179,22 @@
           </div>
           <div class="flow">
             <div>
-              <small>STEP 1</small>
+              <small>1</small>
               <h3>録画を入れる</h3>
               <p>録っておいた mp4 を開きます。画像も入れられます。</p>
             </div>
             <div>
-              <small>STEP 2</small>
+              <small>2</small>
               <h3>ステップに切る</h3>
               <p>説明の区切りで分けます。使う区間だけをステップにできます。</p>
             </div>
             <div>
-              <small>STEP 3</small>
+              <small>3</small>
               <h3>テロップを書く</h3>
               <p>ステップごとに、やることを 1 文で。読み上げが付きます。見せたい場所にズームやポインターを足します。</p>
             </div>
             <div>
-              <small>STEP 4</small>
+              <small>4</small>
               <h3>書き出す</h3>
               <p>mp4 になります。</p>
             </div>
@@ -360,13 +359,11 @@
       <section id="uses">
         <div class="wrap">
           <h2 class="sec-t">使いみち</h2>
-          <p class="sec-l">どの動画も StepCut で作りました。右は、その動画を作っている編集画面です。</p>
+          <p class="sec-l">どの動画も StepCut で作りました。</p>
           <div class="use">
             <div class="use-t">
-              <div>
-                <h3>操作の手順を見せる</h3>
-                <p>押す場所をポインターと四角で示します。入力している間のような待ち時間は、早送りにできます。</p>
-              </div>
+              <h3>操作の手順を見せる</h3>
+              <p>押す場所をポインターと四角で示します。入力している間のような待ち時間は、早送りにできます。</p>
               <ul class="tags">
                 <li>ステップ</li>
                 <li>ポインター</li>
@@ -374,37 +371,24 @@
                 <li>早送り</li>
               </ul>
             </div>
-            <div class="use-m">
-              <figure>
-                <div class="frame">
-                  <video
-                    src="/media/use-steps.mp4"
-                    poster="/media/use-steps.jpg"
-                    width="1280"
-                    height="720"
-                    autoplay
-                    muted
-                    loop
-                    playsinline
-                    aria-label="申請の画面を開き、件名と金額を入力して、送信するまでの手順の動画"
-                  ></video>
-                </div>
-                <figcaption>できた動画</figcaption>
-              </figure>
-              <figure>
-                <div class="frame">
-                  <img src="/media/use-steps-app.png" width="1360" height="800" loading="lazy" alt="操作の手順の動画を作っている StepCut の編集画面。3 つのステップと、四角とポインターの段が見える" />
-                </div>
-                <figcaption>編集画面</figcaption>
-              </figure>
+            <div class="frame">
+              <video
+                src="/media/use-steps.mp4"
+                poster="/media/use-steps.jpg"
+                width="1280"
+                height="720"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="申請の画面を開き、件名と金額を入力して、送信するまでの手順の動画"
+              ></video>
             </div>
           </div>
           <div class="use">
             <div class="use-t">
-              <div>
-                <h3>製品のデモを見せる</h3>
-                <p>見せたい所へズームで寄り、止めて説明できます。文字やロゴを重ね、始まりと終わりはフェードにできます。</p>
-              </div>
+              <h3>製品のデモを見せる</h3>
+              <p>見せたい所へズームで寄り、止めて説明できます。文字やロゴを重ね、始まりと終わりはフェードにできます。</p>
               <ul class="tags">
                 <li>ズーム</li>
                 <li>保持</li>
@@ -413,66 +397,42 @@
                 <li>フェード</li>
               </ul>
             </div>
-            <div class="use-m">
-              <figure>
-                <div class="frame">
-                  <video
-                    src="/media/use-demo.mp4"
-                    poster="/media/use-demo.jpg"
-                    width="1280"
-                    height="720"
-                    autoplay
-                    muted
-                    loop
-                    playsinline
-                    aria-label="売上のグラフの画面を、ズームしながら紹介する動画"
-                  ></video>
-                </div>
-                <figcaption>できた動画</figcaption>
-              </figure>
-              <figure>
-                <div class="frame">
-                  <img src="/media/use-demo-app.png" width="1360" height="800" loading="lazy" alt="製品のデモの動画を作っている StepCut の編集画面。プレビューにズームの枠が出ている" />
-                </div>
-                <figcaption>編集画面</figcaption>
-              </figure>
+            <div class="frame">
+              <video
+                src="/media/use-demo.mp4"
+                poster="/media/use-demo.jpg"
+                width="1280"
+                height="720"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="売上のグラフの画面を、ズームしながら紹介する動画"
+              ></video>
             </div>
           </div>
           <div class="use">
             <div class="use-t">
-              <div>
-                <h3>資料を解説する</h3>
-                <p>画像もステップにできます。スライドを並べ、蛍光ペンと矢印で指しながら読み上げます。</p>
-              </div>
+              <h3>資料を解説する</h3>
+              <p>画像もステップにできます。スライドを並べ、蛍光ペンと矢印で指しながら読み上げます。</p>
               <ul class="tags">
                 <li>画像のステップ</li>
                 <li>蛍光ペン</li>
                 <li>矢印</li>
               </ul>
             </div>
-            <div class="use-m">
-              <figure>
-                <div class="frame">
-                  <video
-                    src="/media/use-slides.mp4"
-                    poster="/media/use-slides.jpg"
-                    width="1280"
-                    height="720"
-                    autoplay
-                    muted
-                    loop
-                    playsinline
-                    aria-label="スライドの画像に、蛍光ペンと矢印を重ねて解説する動画"
-                  ></video>
-                </div>
-                <figcaption>できた動画</figcaption>
-              </figure>
-              <figure>
-                <div class="frame">
-                  <img src="/media/use-slides-app.png" width="1360" height="800" loading="lazy" alt="資料の解説の動画を作っている StepCut の編集画面。スライドの画像が 2 つのステップになっている" />
-                </div>
-                <figcaption>編集画面</figcaption>
-              </figure>
+            <div class="frame">
+              <video
+                src="/media/use-slides.mp4"
+                poster="/media/use-slides.jpg"
+                width="1280"
+                height="720"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="スライドの画像に、蛍光ペンと矢印を重ねて解説する動画"
+              ></video>
             </div>
           </div>
         </div>
@@ -502,7 +462,27 @@
           <h2 class="sec-t">FAQ</h2>
           <details>
             <summary>無料で使えますか?</summary>
-            <p>無料です。Apache-2.0 のオープンソースで、アカウント登録も課金もありません。</p>
+            <p>
+              無料です。Apache-2.0 のオープンソースで、アカウント登録も課金もありません。機能の制限もありません。書き出した動画に透かし(ロゴ)は入らず、書き出す本数や使える期間に上限はなく、4K の解像度でも書き出せます。
+            </p>
+          </details>
+          <details>
+            <summary>ダウンロードしたファイルを開くと「Windows によって PC が保護されました」と出ます。開いても大丈夫ですか?</summary>
+            <p>
+              この警告は、配布元を証明する「コード署名」がないアプリや、まだ使う人の少ないアプリに出るものです。StepCut は <a href="https://mu-777.dev/">mu-777</a> が個人で開発していて、無料で公開するために、費用のかかるコード署名をしていません。配布しているファイルは、GitHub で公開しているソースコードから、GitHub の上で自動で作っています。開くときは「詳細情報」→「実行」を選んでください。
+            </p>
+          </details>
+          <details>
+            <summary>仕事や商用に使えますか?</summary>
+            <p>
+              使えます。社内向けの手順書にも、社外向けの動画にも、商用にも使えます。ただし StepCut は無保証で、使ったことで起きた問題について作者は責任を負いません。読み上げに VOICEVOX や Azure AI Speech を使うときは、それぞれの利用規約も確かめてください。
+            </p>
+          </details>
+          <details>
+            <summary>録画はどうやって用意しますか?</summary>
+            <p>
+              StepCut には録画の機能がないので、ほかの道具で録った mp4 を読み込みます。録画は Windows の標準の機能でもできます。Windows 11 の Snipping Tool か、ゲームバー(Windows キー + G。開いているアプリの画面を録れます)を使ってください。PowerPoint の「挿入」→「画面録画」(録ったあと、動画を右クリックして「メディアに名前を付けて保存」で mp4 になります)や、使い慣れた録画ソフトで録ったものも使えます。スライドなどの画像(png・jpg・webp)も、そのまま入れられます。
+            </p>
           </details>
           <details>
             <summary>録画や編集内容は外に送られますか?</summary>
@@ -535,10 +515,12 @@
             <a class="btn sec" href="https://github.com/mu-777/stepcut/releases/latest/download/StepCut-Portable.exe">portable 版</a>
           </div>
           <p class="meta">インストーラー版と、インストール不要の portable 版があります</p>
-          <p class="note">
-            初回の起動時に「Windows によって PC
-            が保護されました」と出たら、「詳細情報」→「実行」を選んでください(コード署名をしていないためです)。
-          </p>
+          <div class="note" role="note">
+            <p class="note-t"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5 1.5 21h21zm-1 6.5h2v6h-2zm0 7.5h2v2h-2z" /></svg>ダウンロードしたファイルを開くと、Windows の警告が出ます</p>
+            <p>
+              「Windows によって PC が保護されました」と出たら、<b>「詳細情報」</b>→<b>「実行」</b>を選んでください。StepCut は <a href="https://mu-777.dev/">mu-777</a> が個人で開発していて、無料で公開するために、費用のかかるコード署名をしていません。そのため、この警告が出ます。
+            </p>
+          </div>
         </div>
       </section>
     </main>

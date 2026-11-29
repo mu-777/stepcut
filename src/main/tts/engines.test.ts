@@ -202,7 +202,7 @@ describe("使えないエンジンは OS 標準で代わりに読む", () => {
     expect(used).toEqual(["os"]);
     expect(r.notice).toEqual(msg("engineFallback", { reason: msg("voicevoxDisabled") }));
     expect(formatEn(r.notice as Msg)).toBe(
-      "VOICEVOX is not enabled in the app settings. Used the OS voice instead",
+      "VOICEVOX is turned off. Turn it on in the app settings (the OS voice is used until then)",
     );
     await expect(svc.voices("voicevox")).rejects.toMatchObject({ code: "voicevoxDisabled" });
   });

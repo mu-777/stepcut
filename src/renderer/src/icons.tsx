@@ -29,6 +29,8 @@ const paths: Record<string, string> = {
   duplicate: "M9 9h11v11H9zM5 15V4h11",
   bringForward: "M12 20V8M7 13l5-5 5 5M5 4h14",
   sendBackward: "M12 4v12M7 11l5 5 5-5M5 20h14",
+  // 分割 ][ (前のクリップの終わりと後ろのクリップの始まり。真ん中のすき間に再生ヘッドの線が通る)
+  split: "M3 5h5v14H3M21 5h-5v14h5",
   trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6",
   // キー操作の一覧: 丸の中の ?
   help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 16.5v.5",
@@ -69,6 +71,7 @@ const LINE_ICONS = [
   "bringForward",
   "sendBackward",
   "trash",
+  "split",
   "help",
   "ptrRing",
   "ptrImage",

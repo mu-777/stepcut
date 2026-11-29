@@ -32,7 +32,6 @@ import {
   type NewObjectKind,
   newKindLabel,
   objectLabel,
-  objectLabels,
   objectMenu,
   objectsByTime,
   patchObject,
@@ -200,7 +199,6 @@ export function ObjectsList(props: {
   const step = props.project.steps[props.index];
   if (!step) return null;
   const refs = objectsByTime(step, props.stepDuration);
-  const labels = objectLabels(step, props.stepDuration);
   const toggle = (ref: ObjectRef) => {
     const k = refKey(ref);
     const next = new Set(opened);
@@ -234,7 +232,7 @@ export function ObjectsList(props: {
                   aria-expanded={open}
                   onClick={() => (open && !selected ? selectHere(ref) : toggle(ref))}
                 >
-                  <span className="item-name">{labels.get(k) ?? objectLabel(o, ref.kind)}</span>
+                  <span className="item-name">{objectLabel(o, ref.kind)}</span>
                   {warn && (
                     <span className="badge warn" title={warn}>
                       ⚠ {t("outsideBadge")}

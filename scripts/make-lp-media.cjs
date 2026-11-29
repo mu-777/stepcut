@@ -5,7 +5,6 @@
 // 前提: npm run build 済み、ffmpeg と Playwright がある。
 //   編集画面の画像だけ撮り直す(直前に作ったプロジェクトを使う): --screens
 //   --overwrite-narrated: 置いてある音声付きの使い方の動画を、無音のものでも上書きする
-//   --skip-screens: 編集画面の画像を撮らない(置いてあるものを残す)。CI 用
 //   --require-narration: 使い方の動画が Azure AI Speech で読まれなかったら(無音・OS 標準の声で代替)失敗にする(CI 用)
 //   --lang en: 英語のページ用(アプリの画面・例の画面・テロップを英語にし、site/public/media/en/ に置く)。既定は ja
 // 環境変数: LP_SPEECH_ENGINE(使い方の動画の読み上げエンジン。既定は azure)、
@@ -1179,13 +1178,10 @@ function exportHowto() {
   console.log(`使い方の動画のプロジェクト: ${path.relative(root, project)}`);
 }
 
-// 編集画面の画像 4 枚。プロジェクトは test-output/lp-media/ にあるものを開く
+// 編集画面の画像(「機能を絞っています」の 1 枚)。プロジェクトは test-output/lp-media/ にあるものを開く
 async function screenshots() {
   const project = (name) => path.join(work, `${name}.stepcut.json`);
   await screenshotApp(project("notification-settings"), "app", selectBar(1, "caption"));
-  await screenshotApp(project("use-steps"), "use-steps-app", selectBar(0, "object"));
-  await screenshotApp(project("use-demo"), "use-demo-app", selectBar(0, "zoom"));
-  await screenshotApp(project("use-slides"), "use-slides-app", selectBar(0, "object"));
 }
 
 (async () => {
@@ -1207,7 +1203,7 @@ async function screenshots() {
   await makeProcedure();
   await makeDemo();
   await makeSlides();
-  if (!process.argv.includes("--skip-screens")) await screenshots();
+  await screenshots();
   const howto = await recordHowto(marks);
   // 手で直したプロジェクトが残っていれば、上書きする前に写しを取る
   const project = path.join(howtoDir, "howto.stepcut.json");

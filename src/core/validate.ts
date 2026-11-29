@@ -2,6 +2,7 @@
 import { type Msg, type MsgParam, msg } from "../shared/messages";
 import { speechPieces } from "./defaults";
 import { migrateProject } from "./migrate";
+import { duplicateNumbers, numberObjects } from "./objects";
 import { type Project, projectSchema } from "./schema";
 import { baseDuration, stepHolds, videoDuration } from "./timeline";
 
@@ -51,8 +52,9 @@ export function parseProject(raw: unknown): ParseResult {
       warnings: [],
     };
   }
-  const project = result.data;
-  const { errors, warnings } = checkSemantics(project);
+  const { errors, warnings } = checkSemantics(result.data);
+  // 番号のない・重なったオブジェクトに番号を振る(画面・CLI・書き出しで同じ名前になるように)。保存すると書かれる
+  const project = numberObjects(result.data);
   return errors.length > 0 ? { ok: false, errors, warnings } : { ok: true, project, warnings };
 }
 
@@ -152,6 +154,13 @@ export function checkSemantics(p: Project): { errors: Issue[]; warnings: Issue[]
         errors.push(issue(at(`.shapes[${k}].end`), "endBeforeStart"));
       }
     });
+    // 番号の重なりは読み込むときに後のものを振り直すので、警告にとどめる
+    for (const d of duplicateNumbers(step)) {
+      const field = d.ref.kind === "pointer" ? "pointers" : "shapes";
+      warnings.push(
+        issue(at(`.${field}[${d.ref.index}].number`), "objectNumberDuplicate", { number: d.number }),
+      );
+    }
   });
   return { errors, warnings };
 }

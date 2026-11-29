@@ -39,7 +39,7 @@ import { FileReaders } from "./file-readers";
 import { mt, setMainLanguage } from "./i18n";
 import { OutputFiles } from "./output-files";
 import { resolveStoredPath } from "./paths";
-import { ProjectWatcher, rebaseSourcePaths, writeAtomic } from "./project-files";
+import { ProjectWatcher, rebaseSourcePaths, storedPathsOf, writeAtomic } from "./project-files";
 import { clearRecovery, clearRecoverySync, readRecovery, writeRecovery } from "./recovery";
 import { azureKey, loadSettings, saveSettings, setAzureKey } from "./settings";
 import { createAzureEngine } from "./tts/azure-engine";
@@ -389,9 +389,16 @@ function registerIpc(): void {
       writeRecovery(recoveryDir(), p, typeof name === "string" ? name : null, text),
     );
   });
-  handle("recovery:read", (_e, projectPath: string | null) =>
-    readRecovery(recoveryDir(), assertRecoveryPath(projectPath)),
-  );
+  handle("recovery:read", async (_e, projectPath: string | null) => {
+    const p = assertRecoveryPath(projectPath);
+    const rec = await readRecovery(recoveryDir(), p);
+    // 未保存のプロジェクトは素材を解決する基準がないので、復旧ファイルにある絶対パスを読めるようにする。
+    // 保存済みのプロジェクトと同じ広さ(docs/decisions/20261128-read-allowlist-scope.md)
+    if (rec && p === null) {
+      for (const stored of storedPathsOf(rec.text)) if (path.isAbsolute(stored)) acl.allowRead(stored);
+    }
+    return rec;
+  });
   handle("recovery:clear", (_e, projectPath: string | null) =>
     inRecoveryQueue(() => clearRecovery(recoveryDir(), assertRecoveryPath(projectPath))),
   );
