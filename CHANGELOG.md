@@ -14,6 +14,8 @@ Removed / Fixed / Security。互換性以外は「変わったこと(システ�
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 ### 互換性
 v0.1.0 で保存したプロジェクトファイルは開けない(ステップの区間の書き方が変わったため)。作り直すか、各ステップの `"in": a, "out": b` を `"segments": [{ "in": a, "out": b }]` に書き換える
 
@@ -65,5 +67,6 @@ v0.1.0 で保存したプロジェクトファイルは開けない(ステップ
 - 新しい版があれば起動時に知らせる(アプリの設定で止められる)
 - 同梱している他者のソフトウェアのライセンス表記(THIRD_PARTY_NOTICES.md)と LICENSE を、実行ファイルと同じフォルダーに置く。H.264・AAC の特許への対応は利用者の責任とする旨もそこに記載
 
-[Unreleased]: https://github.com/mu-777/stepcut/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/mu-777/stepcut/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/mu-777/stepcut/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mu-777/stepcut/releases/tag/v0.1.0
