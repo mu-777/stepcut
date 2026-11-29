@@ -14,7 +14,7 @@ tags: [infra, web, ci]
 - `.github/workflows/lp-media.yml` が windows-latest で `scripts/make-lp-media.cjs` を日本語・英語の順に回す
 - 起動は、PR に `lp-media` ラベルを付けたとき(同じリポジトリのブランチだけ)と、手動(`workflow_dispatch`)。終わったらラベルを外す。手動で main に対して回したときは、作るだけでコミットしない
 - 読み上げは Azure AI Speech。鍵とリージョンはリポジトリの Secrets(`AZURE_SPEECH_KEY`、`AZURE_SPEECH_REGION`)に置き、CI のマシンの上で `scripts/ci-azure-settings.cjs` が safeStorage で暗号化してアプリの設定に書く。アプリ本体には CI 用の入口(鍵を環境変数から読むなど)を作らない
-- Azure で読むのは使い方の動画だけ。録画するアプリにも同じ設定を写す(`LP_APP_ENGINES=default`)。音声なしで載せる動画は読み上げを外し、長さは文字数からの見積もりで保つ(CI に限らずスクリプトの決まり。docs/lp-media.md の「決まり」)
+- Azure で読むのは、使い方の動画と、編集画面の画像(`app.png`)を撮るときの読み上げ(短い文 3 つ。読み上げの欄も画面の見本として見せるため)だけ。録画・撮影するアプリにも同じ設定を写す(`LP_APP_ENGINES=default`)。音声なしで載せる動画は読み上げを外し、長さは文字数からの見積もりで保つ(CI に限らずスクリプトの決まり。docs/lp-media.md の「決まり」)
 - `--require-narration` で、OS 標準の声で代わりに読まれたら、また使い方の動画が Azure で読まれなかったら(無音)、失敗にしてコミットしない
 - 結果は PR のブランチに `github-actions[bot]` がコミットする。ブランチの先頭が前回のこのワークフローのコミット(main に入っていないもの)なら置き換え(`--force-with-lease`)、そうでなければ新しく積む。確認用の場面の一覧・ログは Artifacts(`lp-media-check`)に置く
 - Git LFS は使わない。動画はふつうの git のファイルのまま

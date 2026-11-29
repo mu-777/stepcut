@@ -879,6 +879,15 @@ async function closeApp(app) {
 async function screenshotApp(project, name, select) {
   const { app, page } = await launchApp(`shot-${name}`, { width: 1360, height: 800 }, [project]);
   await page.waitForSelector(".rail-thumb");
+  // 読み上げのあるプロジェクトは、音声ができて長さが決まるまで待つ(タイムラインの読み上げの帯が pending でなくなる)
+  if (JSON.parse(fs.readFileSync(project, "utf8")).speech) {
+    await page.waitForSelector(".tl-bar.speech");
+    await page
+      .waitForFunction(() => !document.querySelector(".tl-bar.speech.pending"), null, { timeout: 60000 })
+      .catch(() => {
+        throw new Error(`${name}.png: 読み上げの音声ができません`);
+      });
+  }
   await page.waitForTimeout(2500);
   await select(page);
   await page.waitForTimeout(1200);
@@ -1178,10 +1187,11 @@ function exportHowto() {
   console.log(`使い方の動画のプロジェクト: ${path.relative(root, project)}`);
 }
 
-// 編集画面の画像(「機能を絞っています」の 1 枚)。プロジェクトは test-output/lp-media/ にあるものを開く
+// 編集画面の画像(「機能を絞っています」の 1 枚)。プロジェクトは test-output/lp-media/ にあるものを開く。
+// 読み上げの欄も見せるので、ヒーローと同じステップに読み上げを残したプロジェクト(app/ に置く)を開く
 async function screenshots() {
-  const project = (name) => path.join(work, `${name}.stepcut.json`);
-  await screenshotApp(project("notification-settings"), "app", selectBar(1, "caption"));
+  const project = path.join(work, "app", "notification-settings.stepcut.json");
+  await screenshotApp(project, "app", selectBar(1, "caption"));
 }
 
 (async () => {
@@ -1196,6 +1206,12 @@ async function screenshots() {
   const marks = await record();
   const steps = buildSteps(marks);
   const all = writeProject("notification-settings", steps);
+  // 編集画面の画像用。読み上げを外さない(使い方の動画と同じ声。CI では Azure で、短い文 3 つ分を読む)。
+  // 画面のタイトルに名前が出るので、別のフォルダーに同じ名前で置く(録画も写す)
+  const appDir = path.join(work, "app");
+  fs.mkdirSync(appDir, { recursive: true });
+  fs.copyFileSync(path.join(work, "sample-app.mp4"), path.join(appDir, "sample-app.mp4"));
+  writeProject("notification-settings", steps, { dir: appDir, speech: howtoSpeech() });
   const check = cli("validate", all);
   if (check.ok === false) throw new Error(`検証エラー: ${JSON.stringify(check)}`);
   exportVideo(all, "hero", 1.2);

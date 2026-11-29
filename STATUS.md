@@ -11,14 +11,13 @@ claude/windows-video-ci-github-actions-upw54p(main 3f0841c を取り込み済み
 
 ## 現在地
 - PR #34 の lp-media の CI(windows-latest、PR に lp-media ラベルで起動)が日英とも最後まで通り、site/public/media/ をブランチにコミットした(最新は run 46188098338、コミット aed2f4c)
-- 音声なしの動画は読み上げを外し、長さを文字数から見積もる(Azure を呼ばない)。Azure は使い方の動画だけ。この形で CI を通した(音声なしの動画の長さは Azure で読んだ版と ±0.7 秒以内)
+- 音声なしの動画は読み上げを外し、長さを文字数から見積もる(Azure を呼ばない)。Azure は使い方の動画と、app.png 用の読み上げを残したプロジェクト(test-output/lp-media/app/)だけ。app.png をこの形で撮る CI はまだ通していない。この形で CI を通した(音声なしの動画の長さは Azure で読んだ版と ±0.7 秒以内)
 - ランナーに日本語の OS 標準の声がなく書き出しが止まる件は、別の担当者に引き継ぎ(docs/handoff-os-tts-no-voice.md)
 - 確かめた: 使い方の動画に日英とも音声あり、使い方・ヒーロー・app.png の場面を目で確認
 
 ## 次にやること
 - ユーザー: 作り直した動画と画像の確認(PR #34 の Artifacts の sheets、ブランチの site/public/media/)。よければ PR #34 をマージする
 - 別の担当者: docs/handoff-os-tts-no-voice.md の不具合
-- 次に lp-media を回すと app.png も撮り直す(読み上げを外したプロジェクトなので、右の設定に読み上げ文が出なくなる)
 
 ## 課題・ブロッカー
 - この Windows 機の ui-smoke は「クリップ端のドラッグで Out が詰まる」で止まる(変更前の main でも同じ。原因は未確認)
