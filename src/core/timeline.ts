@@ -6,23 +6,57 @@ import type { Hold, Segment, Step, Zoom } from "./schema";
 // ソースの out ちょうどは次の区間の先頭フレームになりうるので、少し手前を最終フレームとする
 const LAST_FRAME_EPSILON = 0.001;
 
+const HOLD_EPS = 1e-6;
+
+/** 保持 1 つと、それを作ったズーム(zooms の番号。明示した保持なら undefined) */
+export interface HoldEntry {
+  hold: Hold;
+  zoom?: number;
+}
+
+/** ズームが作る保持。動きの間だけ止めるズームは、拡大(start の手前)と縮小(end の後)の動きの間を保持にする */
+function zoomHolds(z: Zoom): Hold[] {
+  const mode = zoomHoldMode(z);
+  if (mode === "zoom") return z.end > z.start ? [{ at: z.start, duration: z.end - z.start }] : [];
+  if (mode !== "transition") return [];
+  const tr = z.transition ?? HOLD_TRANSITION;
+  const inAt = Math.max(0, z.start - tr);
+  const out: Hold[] = [];
+  if (z.start > inAt) out.push({ at: inAt, duration: z.start - inAt });
+  if (tr > 0) out.push({ at: z.end, duration: tr });
+  return out;
+}
+
 /**
- * 明示した保持と、映像を止めるズーム(hold の既定は true)を合わせて開始順に並べる。
- * 動きの間だけ止めるズームは、拡大(start の手前)と縮小(end の後)の動きの間を保持にする
+ * 明示した保持と、映像を止めるズーム(hold の既定は true)の保持を開始順に並べる。
+ * ズームの保持のうち映像が終わった後に始まるものは、止める映像がない(最終フレームのまま)ので held に入れず
+ * afterVideo に分ける。ステップはその保持の終わりまで最終フレームで伸ばす(stepDuration)。
+ * 明示した保持は映像の後でも held に残す(検証で知らせる)
  */
-export function stepHolds(step: Step): Hold[] {
-  const holds: Hold[] = [...(step.holds ?? [])];
-  for (const z of step.zooms ?? []) {
-    const mode = zoomHoldMode(z);
-    if (mode === "zoom" && z.end > z.start) holds.push({ at: z.start, duration: z.end - z.start });
-    if (mode === "transition") {
-      const tr = z.transition ?? HOLD_TRANSITION;
-      const inAt = Math.max(0, z.start - tr);
-      if (z.start > inAt) holds.push({ at: inAt, duration: z.start - inAt });
-      if (tr > 0) holds.push({ at: z.end, duration: tr });
+export function resolveHolds(step: Step): { held: HoldEntry[]; afterVideo: HoldEntry[] } {
+  const all: HoldEntry[] = (step.holds ?? []).map((hold) => ({ hold }));
+  (step.zooms ?? []).forEach((z, zoom) => {
+    for (const hold of zoomHolds(z)) all.push({ hold, zoom });
+  });
+  all.sort((a, b) => a.hold.at - b.hold.at);
+  const held: HoldEntry[] = [];
+  const afterVideo: HoldEntry[] = [];
+  // 映像が終わる出力時刻(それまでの保持の分だけ後ろへずれる)
+  let videoEnd = videoDuration(step);
+  for (const e of all) {
+    if (e.zoom !== undefined && e.hold.at > videoEnd + HOLD_EPS) {
+      afterVideo.push(e);
+      continue;
     }
+    held.push(e);
+    videoEnd += e.hold.duration;
   }
-  return holds.sort((a, b) => a.at - b.at);
+  return { held, afterVideo };
+}
+
+/** 映像を止める保持(明示した保持と、映像を止めるズーム)を開始順に並べる。映像の後に始まるズームの分は含めない(resolveHolds) */
+export function stepHolds(step: Step): Hold[] {
+  return resolveHolds(step).held.map((e) => e.hold);
 }
 
 /** ステップの最初の区間の in(録画の時刻) */
@@ -109,9 +143,14 @@ export function speechTimes(
   return times;
 }
 
+/** 映像の後に始まるズームの保持(resolveHolds の afterVideo)の終わり。なければ 0 */
+function afterVideoZoomEnd(step: Step): number {
+  return Math.max(0, ...resolveHolds(step).afterVideo.map((e) => e.hold.at + e.hold.duration));
+}
+
 /**
- * ステップの出力上の長さ。読み上げの終わりや、終わりを書いたオブジェクト(ポインター・図形)の end が映像より後なら、
- * 最終フレームを保持して合わせる(TIM-03)
+ * ステップの出力上の長さ。読み上げの終わり、終わりを書いたオブジェクト(ポインター・図形)の end、
+ * 映像の後に始まる映像を止めるズームの終わりが映像より後なら、最終フレームを保持して合わせる(TIM-03)
  */
 export function stepDuration(step: Step, speechDurations: readonly number[] = [], speechOffset = 0): number {
   const speechEnd = Math.max(
@@ -121,7 +160,7 @@ export function stepDuration(step: Step, speechDurations: readonly number[] = []
     ),
   );
   const objectEnd = Math.max(0, ...[...(step.pointers ?? []), ...(step.shapes ?? [])].map((o) => o.end ?? 0));
-  return Math.max(baseDuration(step), speechEnd, objectEnd);
+  return Math.max(baseDuration(step), speechEnd, objectEnd, afterVideoZoomEnd(step));
 }
 
 /** 出力時刻 t に表示する映像の時刻(保持を除いた時刻。保持の途中は保持の開始) */

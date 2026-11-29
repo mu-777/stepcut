@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { resolveAudio } from "./defaults";
 import type { Project, Step } from "./schema";
 import { timeStretch } from "./stretch";
-import { fadeLevel, stepHolds } from "./timeline";
+import { baseDuration, fadeLevel, sourceTimeAt, stepDuration, stepHolds } from "./timeline";
+import { checkSemantics } from "./validate";
 
 const RATE = 48000;
 const step = ({
@@ -89,5 +90,46 @@ describe("ズーム中の映像の止め方", () => {
     ]);
     expect(stepHolds(step({ zooms: [{ ...zoom }] }))).toEqual([{ at: 2, duration: 3 }]);
     expect(stepHolds(step({ zooms: [{ ...zoom, hold: false }] }))).toEqual([]);
+  });
+
+  describe("映像の後(読み上げを待つ自動保持の間)に始まるズーム", () => {
+    // 映像 3 秒。3.712〜5 秒のズーム
+    const short = (over: Partial<Step> = {}) => step({ out: 3, ...over });
+    const tail = { ...zoom, start: 3.712, end: 5, keys: [{ t: 3.712, rect: { x: 0, y: 0, w: 10, h: 10 } }] };
+
+    it("保持を作らず、ズームの終わりまで最終フレームでステップを伸ばす", () => {
+      const s = short({ speech: {}, zooms: [tail] });
+      expect(stepHolds(s)).toEqual([]);
+      expect(baseDuration(s)).toBe(3);
+      // 読み上げ(4 秒で終わる)より長いズームの終わりまで伸ばす
+      expect(stepDuration(s, [3], 1)).toBe(5);
+      // 読み上げの方が長ければ読み上げに合わせる
+      expect(stepDuration(s, [5], 1)).toBe(6);
+      expect(sourceTimeAt(s, 4.5)).toBeCloseTo(2.999);
+      expect(checkSemantics(proj([s])).errors).toEqual([]);
+    });
+
+    it("映像の終わりちょうどに始まるズームと、映像の中から始まるズームは、今までどおり保持にする", () => {
+      expect(stepHolds(short({ zooms: [{ ...tail, start: 3 }] }))).toEqual([{ at: 3, duration: 2 }]);
+      expect(stepHolds(short({ zooms: [{ ...tail, start: 2.5 }] }))).toEqual([{ at: 2.5, duration: 2.5 }]);
+    });
+
+    it("前の保持で映像の終わりが後ろへずれた分も数える", () => {
+      // 1 秒の保持で映像は 4 秒に終わるので、3.712 秒のズームは映像の中
+      const s = short({ holds: [{ at: 1, duration: 1 }], zooms: [tail] });
+      expect(stepHolds(s).map((h) => h.at)).toEqual([1, 3.712]);
+    });
+
+    it("動きの間だけ止めるズームは、映像の後に始まる縮小側の保持の終わりまで伸ばす", () => {
+      const s = short({ zooms: [{ ...tail, start: 3.2, hold: "transition", transition: 0.5 }] });
+      // 拡大側(2.7〜3.2)は映像の中なので保持。縮小側(5〜5.5)は映像の後
+      expect(stepHolds(s)).toEqual([{ at: 2.7, duration: 0.5 }]);
+      expect(stepDuration(s)).toBe(5.5);
+    });
+
+    it("明示した保持が映像の後にあるのは、今までどおりエラー", () => {
+      const r = checkSemantics(proj([short({ holds: [{ at: 3.712, duration: 1 }] })]));
+      expect(r.errors.map((e) => e.code)).toEqual(["holdAfterVideo"]);
+    });
   });
 });

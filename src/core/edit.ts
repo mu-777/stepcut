@@ -7,10 +7,19 @@ import {
   speechStartOffset,
   stepSpeed,
   withSpeechPieces,
+  zoomTransition,
 } from "./defaults";
 import { cutObjectAt, objectGone, objectWindow, shiftObject } from "./objects";
 import type { Margin, Project, Segment, SpeechPiece, Step, StepLayout } from "./schema";
-import { baseDuration, sourceLength, splitSegments, stepHolds, videoDuration, videoTimeAt } from "./timeline";
+import {
+  baseDuration,
+  resolveHolds,
+  sourceLength,
+  splitSegments,
+  stepHolds,
+  videoDuration,
+  videoTimeAt,
+} from "./timeline";
 
 export function uniqueStepId(project: Project, base: string): string {
   const ids = new Set(project.steps.map((s) => s.id));
@@ -240,13 +249,27 @@ export function mergeSteps(project: Project, index: number, firstDuration?: numb
   const image = isImageSource(project.sources.find((s) => s.id === a.source)?.path ?? "");
   const merged: Step = { ...a, segments: joinSegments(a.segments, b.segments, image) };
 
+  // 前のステップの映像の後に始まるズームの保持は、まとめると後ろに映像が続くので本当に映像を止めてしまう。
+  // その間は上の自動保持の分の保持が止めているので、そのズームは止めない設定にする。
+  // 同じズームが映像の中で作っていた保持(動きの間だけ止めるズームの拡大側)は、明示した保持にして時刻を保つ
+  const { held: heldA, afterVideo } = resolveHolds(a);
+  const tailZooms = new Set(afterVideo.map((e) => e.zoom));
+  const keptHolds = heldA
+    .filter((e) => tailZooms.has(e.zoom) && e.zoom !== undefined)
+    .map((e) => ({ at: r3(e.hold.at), duration: r3(e.hold.duration) }));
+  const zoomsA = (a.zooms ?? []).map((z, k) =>
+    tailZooms.has(k)
+      ? { ...z, hold: false, ...(z.hold === "transition" ? { transition: zoomTransition(z, 1) } : {}) }
+      : z,
+  );
   const holds = [
     ...(a.holds ?? []),
+    ...keptHolds,
     ...(autoHold > 0 ? [{ at: r3(baseA), duration: autoHold }] : []),
     ...(shiftedB.holds ?? []),
-  ];
+  ].sort((x, y) => x.at - y.at);
   if (holds.length) merged.holds = holds;
-  const zooms = [...(a.zooms ?? []), ...(shiftedB.zooms ?? [])];
+  const zooms = [...zoomsA, ...(shiftedB.zooms ?? [])];
   if (zooms.length) merged.zooms = zooms;
   for (const key of ["pointers", "shapes"] as const) {
     const list = [...(a[key] ?? []), ...(shiftedB[key] ?? [])];

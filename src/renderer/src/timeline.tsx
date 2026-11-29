@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { captionWindow } from "../../core/captions";
 import {
   DEFAULT_ZOOM_LENGTH,
+  HOLD_TRANSITION,
   isImageSource,
   resolveLayout,
   resolveOutput,
@@ -40,6 +41,7 @@ import {
 import type { Project, SpeechPiece, Step, Zoom, ZoomKey } from "../../core/schema";
 import {
   baseDuration,
+  resolveHolds,
   segmentBoundaries,
   sourceTimeAt,
   speechTimes,
@@ -1244,6 +1246,21 @@ export function Timeline(props: {
                 );
                 return { lo, hi };
               };
+              const tailZooms = new Set(resolveHolds(step).afterVideo.map((e) => e.zoom));
+              /** 映像の後のズーム k の、終わりを止める時刻(このズームを除いたステップの終わりに保持の終わりがそろう所)と、次のズームの始まり */
+              const tailStop = (k: number, z: Zoom) => {
+                const rest = stepDuration(
+                  { ...step, zooms: zooms.filter((_, j) => j !== k) },
+                  props.speechDurations.get(step.id) ?? [],
+                  speechStartOffset(project),
+                );
+                const ext = zoomHoldMode(z) === "transition" ? (z.transition ?? HOLD_TRANSITION) : 0;
+                const next = Math.min(
+                  Number.POSITIVE_INFINITY,
+                  ...zooms.filter((o, j) => j !== k && o.start >= z.end - 1e-6).map((o) => o.start),
+                );
+                return { end: rest - ext, next };
+              };
               return (
                 // biome-ignore lint/a11y/noStaticElementInteractions: マウス操作専用。キー操作は別にある
                 <div
@@ -1332,6 +1349,9 @@ export function Timeline(props: {
                     const tr = zoomTransition(z, zs);
                     const inFrom = Math.max(0, z.start - tr);
                     const outTo = Math.min(entry.duration, z.end + tr);
+                    // 映像の後に始まる映像を止めるズームは、ポインターと同じく終わりがステップの終わりで一度止まり、
+                    // さらに引くとステップを伸ばす。tail.end は終わり(end)をどこで止めるか
+                    const tail = tailZooms.has(k) ? tailStop(k, z) : null;
                     return [
                       tr > 0 && z.start > inFrom && (
                         <div
@@ -1361,11 +1381,13 @@ export function Timeline(props: {
                           (dx, key) => {
                             const { lo, hi } = bounds(k);
                             const len = z.end - z.start;
-                            const s = clamp(
-                              snap(entry.start + z.start + dx / scale) - entry.start,
-                              lo,
-                              hi - len,
-                            );
+                            let s = snap(entry.start + z.start + dx / scale) - entry.start;
+                            if (tail) {
+                              // ステップの終わりを越えるところで一度止め、さらに引けばステップを伸ばす
+                              if (s + len > tail.end && s + len < tail.end + STICK_PX / scale)
+                                s = tail.end - len;
+                              s = clamp(s, lo, tail.next - len);
+                            } else s = clamp(s, lo, hi - len);
                             setZoom(k, s, s + len, key);
                             props.onSeek(entry.start + s);
                           },
@@ -1383,11 +1405,14 @@ export function Timeline(props: {
                         })}
                         onRight={groupEdge({ kind: "zoom", step: i, index: k }, "right", (dx, key) => {
                           const { hi } = bounds(k);
-                          const e = clamp(
-                            snap(entry.start + z.end + dx / scale) - entry.start,
-                            z.start + 0.1,
-                            hi,
-                          );
+                          const raw = snap(entry.start + z.end + dx / scale) - entry.start;
+                          let e: number;
+                          if (tail) {
+                            // ステップの終わりで一度止め(終わりの手前 SNAP_PX から越えて STICK_PX まで)、さらに引けば伸ばす
+                            const atEnd =
+                              raw > tail.end - SNAP_PX / scale && raw < tail.end + STICK_PX / scale;
+                            e = clamp(atEnd ? tail.end : raw, z.start + 0.1, tail.next);
+                          } else e = clamp(raw, z.start + 0.1, hi);
                           setZoom(k, z.start, e, key);
                           // 映像を止めるズームは止めた所(始まり)を、それ以外は終わりを見せる
                           props.onSeek(entry.start + (zoomHoldMode(z) === "zoom" ? z.start : e));

@@ -534,6 +534,34 @@ describe("ステップをまとめる", () => {
     expect(parseProject(r).ok).toBe(true);
   });
 
+  it("前のステップの映像の後に始まるズームは、まとめると止めない設定にして尺を保つ", () => {
+    const rect = { x: 0, y: 0, w: 10, h: 10 };
+    const tailA = step({
+      id: "a",
+      in: 0,
+      out: 4,
+      zooms: [
+        // 拡大側(0.2〜1)は映像の中、縮小側(5〜5.8)は映像の後
+        { start: 1, end: 5, hold: "transition", keys: [{ t: 1, rect }] },
+        { start: 5.5, end: 7, keys: [{ t: 5.5, rect }] },
+      ],
+    });
+    const before = stepDuration(tailA);
+    // 拡大側 0.8 秒の保持で映像は 4.8 秒まで。後ろのズームの終わり 7 秒まで伸ばす
+    expect(before).toBe(7);
+    const r = mergeSteps(proj([tailA, { ...b, zooms: [] }]), 0, before);
+    const m = r.steps[0] as Step;
+    expect(m.zooms?.map((z) => z.hold)).toEqual([false, false]);
+    expect(m.zooms?.[0]?.transition).toBe(0.8);
+    expect(m.holds).toEqual([
+      { at: 0.2, duration: 0.8 },
+      { at: 4.8, duration: 2.2 },
+    ]);
+    // まとめる前と同じ尺(前の 7 秒 + 後ろの 6 秒)
+    expect(stepDuration(m)).toBeCloseTo(13);
+    expect(parseProject(r).ok).toBe(true);
+  });
+
   it("違う文のテロップは改行でつなぎ、テロップと一致の読み上げは元の文を書き出す", () => {
     const r = mergeSteps(proj([a, { ...b, caption: { text: "別" } }]), 0);
     const m = r.steps[0] as Step;
