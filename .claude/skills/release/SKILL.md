@@ -1,6 +1,6 @@
 ---
 name: release
-description: 新しい版をリリースする(CHANGELOG を書く → 版を上げる → PR を作る → マージ後に Release を確認する)。「リリースして」「v0.2.0 を出して」「新しい版を出したい」等の依頼で使う。
+description: 新しい版をリリースする(CHANGELOG を書く → 版を上げる → PR を作る → 紹介ページの動画を作り直すか聞く → マージ後に Release を確認する)。「リリースして」「v0.2.0 を出して」「新しい版を出したい」等の依頼で使う。
 ---
 
 # リリース
@@ -18,6 +18,7 @@ description: 新しい版をリリースする(CHANGELOG を書く → 版を上
 - **エージェントは main にもタグにも push できず、`workflow_dispatch` も叩けない**(403)。作業ブランチへの
   push と PR の作成だけで完結するようにしてある。**タグは push しない。打つのは CI**
 - 経緯と不採用案: [docs/decisions/20261116-release-flow.md](../../../docs/decisions/20261116-release-flow.md)
+- **紹介ページ(site/)の動画と画像はリリースとは別の仕組み**(PR に `lp-media` ラベル → `.github/workflows/lp-media.yml` が作ってブランチにコミット)。作り直すかは毎回ユーザーに聞く(Phase 1)。作り直せば、マージで Release と紹介ページの公開(Cloudflare)が同時に起きるので、ページの動画と配る版の画面がそろう
 
 ## Phase 0: 事前チェック
 
@@ -47,6 +48,16 @@ git diff --stat "$LAST"..HEAD
 ```
 
 **コミットメッセージを鵜呑みにせず、diff で実際に何が変わったかを確かめる。**
+
+続けて、紹介ページの動画と画像を作り直すかを**ユーザーに聞く**(AskUserQuestion)。判断の材料として、動画の中身に効く場所が前のタグから変わったかを添える:
+
+```bash
+git diff --stat "$LAST"..HEAD -- src/renderer site/media-src scripts/make-lp-media.cjs src/core
+```
+
+- 変わっていれば「画面か動画の作り方が変わったので、作り直しを勧める」、変わっていなければ「作り直さなくてもよい」と添える。決めるのはユーザー
+- 作り直すと 10 分ほど待つことと、Azure AI Speech を使い方の動画と編集画面の画像の分だけ使う(日英で数百文字)ことも添える
+- 答えを覚えておき、Phase 4b で使う
 
 ## Phase 2: CHANGELOG.md の [Unreleased] を書く
 
@@ -98,7 +109,19 @@ GitHub MCP の `create_pull_request`(既に PR があれば `update_pull_request
 - base: `main`、タイトル: `release: v<新しい版>`
 - 本文: ①**マージすると v<新しい版> のタグと GitHub Release が自動で公開される**こと ②CHANGELOG のその版の節 ③リリース以外の変更が含まれていればその一覧
 
+Phase 1 で紹介ページの動画を作り直すと答えていれば、本文に「④紹介ページの動画と画像を作り直す(lp-media)」を足して Phase 4b へ。作り直さないなら Phase 4b を飛ばす。
+
 **ここで停止し、マージはユーザーに任せる。** PR のビルド(Artifacts)で実機確認したい場合は `/pr-build` の手順でリンクを貼る。
+
+## Phase 4b: 紹介ページの動画と画像を作り直す(Phase 1 で「作り直す」のときだけ)
+
+1. `mcp__github__issue_write`(method=update、issue_number=PR の番号)で `labels` に `lp-media` を足す(既にあるラベルは残す)
+2. `mcp__github__actions_list`(list_workflow_runs、resource_id=`lp-media.yml`)で run を待つ(10 分ほど)。待つ間はブランチに push しない
+3. 赤なら `mcp__github__get_job_logs`(failed_only)で原因を読み、スキル `/lp-media` の Phase 3 の表で直す。直したらラベルを付け直す。直せなければ停止して報告する(リリースを止めるか、動画を作り直さずに進めるかはユーザーが決める)
+4. 緑なら `git fetch origin <作業ブランチ>` して `git merge --ff-only FETCH_HEAD`(CI のコミット `lp-media(ci): ...` を取り込む)
+5. 中身を確かめる: 使い方の動画に音声があるか(`ffmpeg -i site/public/media/howto.mp4 -vn -af volumedetect -f null -` の max_volume が -inf でない。英語は `media/en/`)、場面の一覧(取り込んだ mp4 から ffmpeg で作って Read で見る)、`app.png`(日英)を Read で見る
+6. `SendUserFile` で、`app.png`(日英)、`hero.mp4`、`howto.mp4`(日英)をユーザーに送り、見てもらうよう頼む。まとめて見るなら run の Artifacts の `lp-media-check` の sheets、と添える
+7. PR 本文の ④ に run の `html_url` を書き足す。**ここで停止し、マージはユーザーに任せる**
 
 ## Phase 5: マージ後の確認
 
@@ -115,6 +138,7 @@ mcp__github__get_release_by_tag(owner="mu-777", repo="stepcut", tag="v<新しい
 2. Release の本文が CHANGELOG の節と同じ(案内コメント・リンク定義が混ざっていない)
 3. `StepCut-Setup.exe` と `StepCut-Portable.exe` が添付されている
 4. `https://github.com/mu-777/stepcut/releases/latest/download/StepCut-Setup.exe` が新しい版を指す
+5. Phase 4b で動画を作り直したなら、紹介ページ(https://stepcut.mu-777.dev と `/ja/`)に新しい動画が載っている(Cloudflare の公開はマージから数分)。`curl -sI https://stepcut.mu-777.dev/media/howto.mp4` の `last-modified` か `etag` が変わっていればよい
 
 ## 失敗したとき
 

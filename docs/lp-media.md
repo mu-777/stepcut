@@ -46,6 +46,22 @@
 
 途中のファイル(録画、プロジェクトファイル、CLI の結果)は `test-output/lp-media/` に残る。うまくいかないときは、ここの `*.stepcut.json` を StepCut で開くと、時刻や座標のずれを目で確かめられる。
 
+## GitHub Actions の Windows で作る
+
+`.github/workflows/lp-media.yml` が windows-latest で日本語・英語の両方を作り直し、PR のブランチにコミットする。読み上げ(Azure AI Speech)入り、Windows のフォントの版になる。決定は [docs/decisions/20261116-lp-media-ci.md](decisions/20261116-lp-media-ci.md)。
+
+1. 準備(初回だけ): リポジトリの Settings → Secrets and variables → Actions に `AZURE_SPEECH_KEY`(音声サービスのキー 1)と `AZURE_SPEECH_REGION`(例: `japaneast`)を入れる。Azure の側で用意するものは下の節の 1
+2. PR(同じリポジトリのブランチ)に `lp-media` ラベルを付ける。手動なら Actions タブの lp-media → Run workflow(main で回すと作るだけでコミットしない)
+3. 20〜30 分ほどで、`lp-media(ci): ...` のコミットがブランチに積まれ、ラベルが外れる。もう一度作るときはラベルを付け直す。ブランチの先頭が前回のこのコミットなら、積まずに置き換える(force push)
+4. 場面の一覧(`sheets/*.png`)・ログ・使い方の動画のプロジェクトは、その run の Artifacts(`lp-media-check`)にある。中身を確かめてからマージする
+
+- Azure で読むのは、使い方の動画と、編集画面の画像(`app.png`)を撮るときの 3 ステップ分の短い文だけ。ランナーの OS 標準の声は英語だけで日本語は読めないので、OS 標準の声は使わない
+- 使い方の動画を録画するアプリにも、同じ Azure の設定を写す(`LP_APP_ENGINES=default`)
+- 使い方の動画の録画は、読み上げを Azure にした空のプロジェクト(`howto-demo.stepcut.json`)を開いて始める(新しいプロジェクトは OS 標準の声で読むため)。画面の書き出しが失敗したら(エラーの帯が出たら)止める
+- どの動画でも OS 標準の声で代わりに読まれたら、また使い方の動画が Azure で読まれなかったら(鍵の誤り、無音)、失敗にしてコミットしない
+- 動いている間にブランチへ push しない。終わったら手元に取り込んでから続ける(先頭のコミットが置き換わっていることがある)
+- CI のコミットに対しては build.yml(Windows のビルド)は回り直さない
+
 ## 使い方の動画に Azure の読み上げを入れる(Windows)
 
 1. Azure の側で用意するもの(ポータル https://portal.azure.com )
@@ -114,6 +130,8 @@ $env:LP_SPEECH_VOICE = "ja-JP-KeitaNeural"; node scripts/make-lp-media.cjs
 
 ## 決まり
 
+- 音声なしで載せる動画(ヒーロー、付けられるものの 8 本、使いみちの 3 例)は、読み上げを外して書き出す(読み上げのエンジンを呼ばない)。読み上げがあったときと同じくらいの長さにするため、読み上げの長さを文字数から見積もり、映像より長ければ最後の画面を止める(スクリプトの `estimateSpeech`・`muteStep`)。係数は Azure の声で読んだときの長さに合わせてあり、誤差は日本語で 0.4 秒、英語で 0.3 秒ほど。テロップの文を大きく変えたら、長さを見て係数を直す
+- 編集画面の画像(`app.png`)は、ヒーローと同じステップに読み上げを残したプロジェクト(`test-output/lp-media/app/notification-settings.stepcut.json`、声は使い方の動画と同じ)を開いて撮る。読み上げの欄も含めて、画面を変えたら作り直しで新しくなる。音声ができて長さが決まるまで待ってから撮り、できなければ止める
 - 自動で再生する動画(ヒーロー、付けられるものの 8 本、使いみちの 3 例)は音声なしで載せる。使い方の動画は操作の付いた動画で、Windows で作ると読み上げが入る。字幕のトラック(`howto.vtt`)も付ける
 - 動画は 1 秒ごとにキーフレームを入れる(シークしたときにすぐ絵が出るように)
 - アプリの画面の言語は `--lang` のもの(既定は日本語)にする(スクリプトが作業用の設定フォルダーに `language` を書く。自分のアプリの設定は変えない)
@@ -123,7 +141,7 @@ $env:LP_SPEECH_VOICE = "ja-JP-KeitaNeural"; node scripts/make-lp-media.cjs
 
 ## いまのファイルについて
 
-いまコミットしてあるものは、日本語・英語の組とも Windows で作った。使い方の動画には Azure AI Speech の読み上げ(`ja-JP-NanamiNeural` / `en-US-JennyNeural`)が入っている。ほかの動画は音声なし。
+いまコミットしてあるものは、日本語・英語の組とも GitHub Actions の Windows(上の節)で作った。読み上げは使い方の動画だけで、Azure AI Speech(`ja-JP-NanamiNeural` / `en-US-JennyNeural`)。ほかの動画は読み上げなしで、長さは文字数からの見積もり。映像はソフトウェアで書き出している(ランナーに GPU がない)。使い方の動画に映るアプリのタイトルは `howto-demo`(CI では空のプロジェクトを開いて始めるため)。
 
 ## Windows で回すときの注意
 

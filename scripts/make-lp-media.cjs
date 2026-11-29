@@ -5,6 +5,7 @@
 // 前提: npm run build 済み、ffmpeg と Playwright がある。
 //   編集画面の画像だけ撮り直す(直前に作ったプロジェクトを使う): --screens
 //   --overwrite-narrated: 置いてある音声付きの使い方の動画を、無音のものでも上書きする
+//   --require-narration: 使い方の動画が Azure AI Speech で読まれなかったら(無音・OS 標準の声で代替)失敗にする(CI 用)
 //   --lang en: 英語のページ用(アプリの画面・例の画面・テロップを英語にし、site/public/media/en/ に置く)。既定は ja
 // 環境変数: LP_SPEECH_ENGINE(使い方の動画の読み上げエンジン。既定は azure)、
 //   LP_SPEECH_VOICE(声の ID。既定は ja-JP-NanamiNeural、--lang en では en-US-JennyNeural)
@@ -19,6 +20,7 @@
 const { chromium, _electron: electron } = require("playwright");
 const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
@@ -131,13 +133,24 @@ const H = 720;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ffmpeg = (...args) => execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...args]);
 
-// StepCut の CLI。結果の JSON はファイルで受ける(標準出力をパイプで受けると終わらないことがある)
+// StepCut の CLI。結果の JSON と出力はファイルで受ける(標準出力をパイプで受けると終わらないことがある)。
+// 失敗したら、出力と結果をログに出してから止める(CI では途中のファイルを見られないため)
 function cli(command, project, ...args) {
-  const result = path.join(work, `result-${command}-${path.basename(project)}.json`);
-  execFileSync(electronBin, [root, ...sandboxArgs, command, project, ...args, "--result", result], {
+  const base = path.join(work, `result-${command}-${path.basename(project)}`);
+  const result = `${base}.json`;
+  const log = `${base}.log`;
+  const fd = fs.openSync(log, "w");
+  const r = spawnSync(electronBin, [root, ...sandboxArgs, command, project, ...args, "--result", result], {
     cwd: root,
-    stdio: "ignore",
+    stdio: ["ignore", fd, fd],
   });
+  fs.closeSync(fd);
+  const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "(なし)");
+  if (r.status !== 0 && command !== "validate") {
+    console.error(`CLI の ${command} が失敗(終了コード ${r.status}${r.error ? `、${r.error.message}` : ""})`);
+    console.error(`出力:\n${read(log)}\n結果:\n${read(result)}`);
+    throw new Error(`CLI の ${command} が失敗: ${path.basename(project)}`);
+  }
   return JSON.parse(fs.readFileSync(result, "utf8"));
 }
 
@@ -542,7 +555,56 @@ async function makeSlides() {
 // LP の地(#1e1f22)になじむ、青の暗いグラデーション
 const background = { gradient: { angle: 160, colors: ["#2F4F8F", "#1B2740", "#141A28"] } };
 
+// 使い方の動画の読み上げは Azure AI Speech。アプリの設定で有効にしていなければ、OS 標準の声で代わりに読む
+function howtoSpeech() {
+  return {
+    engine: process.env.LP_SPEECH_ENGINE || "azure",
+    voice: process.env.LP_SPEECH_VOICE || TEXT.voice,
+  };
+}
+
+// 音声なしで載せる動画は、読み上げを外して書き出す(読み上げのエンジンを呼ばない)。
+// 読み上げがあったときと同じくらいの長さにするため、読み上げの長さを文字数から見積もり、映像より長ければ
+// 最後の画面を止める(holds)。係数は、Azure の声(ja-JP-NanamiNeural / en-US-JennyNeural)で読んだときの
+// ステップの長さ(2026-11-28)に合わせた。誤差は日本語で 0.4 秒、英語で 0.3 秒ほど。
+// 日本語: 漢字は 2 字、かなと英数字は 1 字、括弧・句読点・小さいかなは 0 字として数え、1 字 0.195 秒。英語: 1 文字 0.08 秒
+const SPEECH_OFFSET = 1; // 読み上げの始まり(src/core/defaults.ts の DEFAULT_SPEECH_START_OFFSET)
+function estimateSpeech(text) {
+  if (lang === "en") return text.length * 0.08;
+  let n = 0;
+  for (const ch of text) {
+    if (/[\u4e00-\u9fff]/.test(ch)) n += 2;
+    else if (!/[「」()()、。,.ゃゅょャュョァィゥェォ\s]/.test(ch)) n += 1;
+  }
+  return n * 0.195;
+}
+// ステップの映像と保持の長さ(src/core/timeline.ts の baseDuration と同じ計算)
+function baseLength(step) {
+  const video = step.segments.reduce((a, g) => a + (g.out - g.in), 0) / (step.speed ?? 1);
+  let held = (step.holds ?? []).reduce((a, h) => a + h.duration, 0);
+  for (const z of step.zooms ?? []) {
+    const h = z.hold ?? true;
+    if (h === "transition") {
+      const tr = z.transition ?? 0.8;
+      held += z.start - Math.max(0, z.start - tr) + tr;
+    } else if (h) held += Math.max(0, z.end - z.start);
+  }
+  return video + held;
+}
+function muteStep(step) {
+  if (!step.speech) return step;
+  const { speech, ...rest } = step;
+  const pieces = Array.isArray(speech) ? speech : [speech];
+  const text = pieces.map((p) => p.text ?? step.caption?.text ?? "").join("");
+  // 止める時刻は映像の終わりを超えないよう切り捨てる(四捨五入すると終わりの後になり、検証で落ちる)
+  const at = Math.floor(baseLength(rest) * 100) / 100;
+  const extra = round(SPEECH_OFFSET + estimateSpeech(text) - at);
+  if (extra <= 0.05) return rest;
+  return { ...rest, holds: [...(rest.holds ?? []), { at, duration: extra }] };
+}
+
 // tile: 「付けられるもの」の小さな動画用。出力を小さくし、余白をなくして、テロップとポインターを大きめにする
+
 function writeProject(
   name,
   steps,
@@ -568,7 +630,8 @@ function writeProject(
     ...(Object.keys(styles).length ? { styles } : {}),
     ...(speech ? { speech } : {}),
     sources: sources ?? [{ id: "rec", path: source }],
-    steps,
+    // 音声なしで載せる動画(speech を渡さないもの)は、読み上げを外して長さを見積もりで保つ
+    steps: speech ? steps : steps.map(muteStep),
   };
   const file = path.join(dir, `${name}.stepcut.json`);
   fs.writeFileSync(file, `${JSON.stringify(project, null, 2)}\n`);
@@ -727,6 +790,21 @@ function exportVideo(project, name, posterAt, { audio = false } = {}) {
   const warnings = r.warnings || [];
   const out = path.join(outDir, `${name}.mp4`);
   const silent = !hasSound(raw);
+  // CI では、どの動画でも OS 標準の声で代わりに読んだら止める(声の違いでステップの長さが変わるため)
+  if (
+    process.argv.includes("--require-narration") &&
+    warnings.some((w) => w.includes("Used the OS voice instead"))
+  )
+    throw new Error(`${name}.mp4 が OS 標準の声で代わりに読まれました: ${JSON.stringify(warnings)}`);
+  if (audio && process.argv.includes("--require-narration")) {
+    // CLI の警告は英語に固定。Azure で読むと規約の知らせが出て、代替すると「Used the OS voice instead」が出る
+    const azure = warnings.some((w) => w.includes("Azure AI Speech voices"));
+    const fallback = warnings.filter((w) => w.includes("Used the OS voice instead"));
+    if (silent || !azure || fallback.length)
+      throw new Error(
+        `${name}.mp4 が Azure AI Speech で読まれていません(${silent ? "無音" : "音声あり"}): ${JSON.stringify(warnings)}`,
+      );
+  }
   if (audio && silent && hasSound(out) && !process.argv.includes("--overwrite-narrated")) {
     console.log(
       `${name}.mp4 は音声付きのものが置いてあるので、無音のもので上書きしません(--overwrite-narrated で上書き)`,
@@ -756,11 +834,29 @@ function exportVideo(project, name, posterAt, { audio = false } = {}) {
   );
 }
 
+// LP_APP_ENGINES=default(CI 用): CLI が読むふだんの設定フォルダーから、読み上げエンジンの設定(暗号化した鍵を含む)を
+// 作業用の設定フォルダーに写す。画面のプレビューでも CLI と同じエンジン(Azure)で読むため。
+// 暗号化の鍵(Local State)も写す。同じユーザーなので、写した先でも鍵を解ける
+function appEngines() {
+  if (process.env.LP_APP_ENGINES !== "default") return {};
+  const base =
+    process.platform === "win32"
+      ? process.env.APPDATA
+      : process.platform === "darwin"
+        ? path.join(os.homedir(), "Library", "Application Support")
+        : process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
+  const from = path.join(base, require(path.join(root, "package.json")).productName);
+  const cur = JSON.parse(fs.readFileSync(path.join(from, "settings.json"), "utf8"));
+  return { from, engines: cur.engines, secrets: cur.secrets };
+}
+
 // StepCut を起動する。アプリの設定は作業用のフォルダーに置き、画面の言語は --lang のものにする
 async function launchApp(name, size, args, video) {
   const userData = path.join(work, `user-data-${name}`);
   fs.mkdirSync(userData, { recursive: true });
-  fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ language: lang }));
+  const { from, ...engines } = appEngines();
+  if (from) fs.copyFileSync(path.join(from, "Local State"), path.join(userData, "Local State"));
+  fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ language: lang, ...engines }));
   const app = await electron.launch({
     executablePath: electronBin,
     args: [root, ...sandboxArgs, `--user-data-dir=${userData}`, ...args],
@@ -784,6 +880,15 @@ async function closeApp(app) {
 async function screenshotApp(project, name, select) {
   const { app, page } = await launchApp(`shot-${name}`, { width: 1360, height: 800 }, [project]);
   await page.waitForSelector(".rail-thumb");
+  // 読み上げのあるプロジェクトは、音声ができて長さが決まるまで待つ(タイムラインの読み上げの帯が pending でなくなる)
+  if (JSON.parse(fs.readFileSync(project, "utf8")).speech) {
+    await page.waitForSelector(".tl-bar.speech");
+    await page
+      .waitForFunction(() => !document.querySelector(".tl-bar.speech.pending"), null, { timeout: 60000 })
+      .catch(() => {
+        throw new Error(`${name}.png: 読み上げの音声ができません`);
+      });
+  }
   await page.waitForTimeout(2500);
   await select(page);
   await page.waitForTimeout(1200);
@@ -815,7 +920,16 @@ const selectBar = (step, kind) => async (page) => {
 // 録画を入れる → 切る → プレビューの上でテロップを書く → ズームの範囲を囲む → 再生して確かめる → 四角を置く → 書き出す
 const APP = { width: 1280, height: 760 };
 async function recordHowto(sample) {
-  const { app, page } = await launchApp("howto", APP, [], true);
+  // LP_APP_ENGINES=default(CI)なら、使い方の動画と同じエンジンにした空のプロジェクトを開いて始める。
+  // 新しいプロジェクトは OS 標準の声で読み、ランナーには日本語の OS 標準の声がないので、画面の書き出しが止まる
+  const start = [];
+  if (process.env.LP_APP_ENGINES === "default") {
+    const empty = path.join(work, "howto-demo.stepcut.json");
+    const project = { format: "stepcut.project", version: 1, speech: howtoSpeech(), sources: [], steps: [] };
+    fs.writeFileSync(empty, `${JSON.stringify(project, null, 2)}\n`);
+    start.push(empty);
+  }
+  const { app, page } = await launchApp("howto", APP, start, true);
   const t0 = Date.now();
   const now = () => (Date.now() - t0) / 1000;
   const marks = {};
@@ -956,6 +1070,9 @@ async function recordHowto(sample) {
     )
     .catch(() => {});
   await sleep(2500);
+  // 画面の書き出しが失敗していたら止める(エラーの帯が映った動画を作らない)
+  const failed = page.locator(".banner.error");
+  if (await failed.count()) throw new Error(`画面の書き出しが失敗: ${await failed.first().textContent()}`);
   await mark("end");
   const video = page.video();
   await closeApp(app);
@@ -1071,10 +1188,11 @@ function exportHowto() {
   console.log(`使い方の動画のプロジェクト: ${path.relative(root, project)}`);
 }
 
-// 編集画面の画像(「機能を絞っています」の 1 枚)。プロジェクトは test-output/lp-media/ にあるものを開く
+// 編集画面の画像(「機能を絞っています」の 1 枚)。プロジェクトは test-output/lp-media/ にあるものを開く。
+// 読み上げの欄も見せるので、ヒーローと同じステップに読み上げを残したプロジェクト(app/ に置く)を開く
 async function screenshots() {
-  const project = (name) => path.join(work, `${name}.stepcut.json`);
-  await screenshotApp(project("notification-settings"), "app", selectBar(1, "caption"));
+  const project = path.join(work, "app", "notification-settings.stepcut.json");
+  await screenshotApp(project, "app", selectBar(1, "caption"));
 }
 
 (async () => {
@@ -1089,6 +1207,12 @@ async function screenshots() {
   const marks = await record();
   const steps = buildSteps(marks);
   const all = writeProject("notification-settings", steps);
+  // 編集画面の画像用。読み上げを外さない(使い方の動画と同じ声。CI では Azure で、短い文 3 つ分を読む)。
+  // 画面のタイトルに名前が出るので、別のフォルダーに同じ名前で置く(録画も写す)
+  const appDir = path.join(work, "app");
+  fs.mkdirSync(appDir, { recursive: true });
+  fs.copyFileSync(path.join(work, "sample-app.mp4"), path.join(appDir, "sample-app.mp4"));
+  writeProject("notification-settings", steps, { dir: appDir, speech: howtoSpeech() });
   const check = cli("validate", all);
   if (check.ok === false) throw new Error(`検証エラー: ${JSON.stringify(check)}`);
   exportVideo(all, "hero", 1.2);
@@ -1102,9 +1226,7 @@ async function screenshots() {
   const project = path.join(howtoDir, "howto.stepcut.json");
   if (fs.existsSync(project))
     fs.copyFileSync(project, path.join(howtoDir, `howto.${Date.now()}.backup.json`));
-  const engine = process.env.LP_SPEECH_ENGINE;
-  // 使い方の動画の読み上げは Azure AI Speech。アプリの設定で有効にしていなければ、OS 標準の声で代わりに読む
-  const speech = { engine: engine || "azure", voice: process.env.LP_SPEECH_VOICE || TEXT.voice };
+  const speech = howtoSpeech();
   // アプリで書き出した動画(仕上がりとして最後に見せる)。--howto-export でも使うので、使い方のフォルダーに置く
   const inner = path.join(work, "howto-inner.mp4");
   const sources = [{ id: "rec", path: "stepcut-app.mp4" }];
