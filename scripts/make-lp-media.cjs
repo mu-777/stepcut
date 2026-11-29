@@ -596,10 +596,11 @@ function muteStep(step) {
   const { speech, ...rest } = step;
   const pieces = Array.isArray(speech) ? speech : [speech];
   const text = pieces.map((p) => p.text ?? step.caption?.text ?? "").join("");
-  const base = baseLength(rest);
-  const extra = round(SPEECH_OFFSET + estimateSpeech(text) - base);
+  // 止める時刻は映像の終わりを超えないよう切り捨てる(四捨五入すると終わりの後になり、検証で落ちる)
+  const at = Math.floor(baseLength(rest) * 100) / 100;
+  const extra = round(SPEECH_OFFSET + estimateSpeech(text) - at);
   if (extra <= 0.05) return rest;
-  return { ...rest, holds: [...(rest.holds ?? []), { at: round(base), duration: extra }] };
+  return { ...rest, holds: [...(rest.holds ?? []), { at, duration: extra }] };
 }
 
 // tile: 「付けられるもの」の小さな動画用。出力を小さくし、余白をなくして、テロップとポインターを大きめにする
