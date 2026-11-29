@@ -183,16 +183,18 @@ export function useClipboard({
     cut: () => {},
     paste: () => {},
   });
+  // 画面の文字(問題の帯など)をドラッグで選んでいるときは、要素ではなくその文字をコピーする
+  const hasTextSelection = () => (window.getSelection()?.toString() ?? "") !== "";
   clipRef.current = {
     copy: (e) => {
       const item = clipItemOf(selection);
-      if (isTyping() || !item) return;
+      if (isTyping() || hasTextSelection() || !item) return;
       e.preventDefault();
       copyItem(item);
     },
     cut: (e) => {
       const item = clipItemOf(selection);
-      if (isTyping() || !item) return;
+      if (isTyping() || hasTextSelection() || !item) return;
       e.preventDefault();
       cutItem(item);
     },

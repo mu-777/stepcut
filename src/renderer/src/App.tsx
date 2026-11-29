@@ -618,7 +618,11 @@ export function App() {
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       const target = e.target as Element | null;
-      if (target?.closest("input, textarea, select, label, button, [contenteditable]")) return;
+      if (target?.closest("input, textarea, [contenteditable]")) return;
+      // 画面の文字の選択(問題の帯など)を外す。ドラッグの押下は既定動作を止めるので選択が残り、Ctrl+C が
+      // 要素ではなくその文字をコピーしてしまうため。新しい文字の選択は押下の既定動作で始まるので妨げない
+      window.getSelection()?.removeAllRanges();
+      if (target?.closest("select, label, button")) return;
       const el = document.activeElement;
       if (el instanceof HTMLElement && el !== document.body) el.blur();
     };

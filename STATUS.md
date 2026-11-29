@@ -14,7 +14,7 @@ main
 - ステップをまとめるときは、そのズームを hold: false にし、映像の中の保持(拡大側)は明示した保持にして尺を保つ(src/core/edit.ts の mergeSteps)
 - タイムラインでは、映像の後のズームの終わりの端・帯を引くと、ポインターと同じくステップの終わりで一度止まり、さらに引くと伸ばす(src/renderer/src/timeline.tsx の tailStop)
 - 要件 TIM-03・ZM-09・concepts.md・project-format.md(スキルの写しも)・決定記録を更新。npm run check、CLI の validate / inspect / export、Playwright でのドラッグの確認(test-output/tail-zoom/)は通した
-- 同じ作業ツリーに、別作業の未コミットの変更がある(App.tsx、use-clipboard.ts、.claude/rules/renderer-input.md、決定記録の Z キーの不採用案)
+- 問題の帯などの文字を選んでいるときの Ctrl+C / Ctrl+X は、要素ではなく文字に回す(App.tsx・use-clipboard.ts。Playwright で確認済み)
 - 以前から: PR #34 の lp-media の CI で紹介ページの動画・画像を作り直せる。ランナーに日本語の OS 標準の声がない件は docs/handoff-os-tts-no-voice.md で引き継ぎ
 
 ## 次にやること
